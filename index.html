@@ -1,0 +1,276 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Family Hub</title>
+  <link rel="manifest" href="./manifest.json" />
+  <style>
+    :root { --bg:#0f172a; --panel:#1e293b; --card:#162033; --text:#f8fafc; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --border:#334155; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+    header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:14px 18px; background:var(--panel); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:10; }
+    .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .grid { display:grid; grid-template-columns:1.35fr 1fr; gap:16px; padding:16px; max-width:1600px; margin:0 auto; }
+    @media (max-width:900px) { .grid { grid-template-columns:1fr; padding:12px 12px 76px; } }
+    section.card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:14px; }
+    h2 { margin:0 0 10px; font-size:1rem; display:flex; justify-content:space-between; align-items:center; }
+    button, input, select { background:#0f172a; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:0.9rem; }
+    button { cursor:pointer; }
+    button.primary { background:var(--accent); color:#062033; border:none; font-weight:600; }
+    .cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; }
+    .day { background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:8px; min-height:84px; text-align:left; }
+    .day.selected { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+    .pill { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; border:1px solid var(--border); background:#0f172a; font-size:0.85rem; }
+    .pill.active { border-color:var(--ok); color:#bbf7d0; }
+    .list { display:flex; flex-direction:column; gap:8px; margin-top:10px; }
+    .item { display:flex; justify-content:space-between; align-items:center; gap:8px; background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:8px 10px; }
+    .done { text-decoration:line-through; color:var(--muted); }
+    .muted { color:var(--muted); font-size:0.85rem; }
+    .timers { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+    .timer-box { background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:8px 12px; min-width:150px; }
+    .mobile-nav { display:none; position:fixed; bottom:0; left:0; right:0; background:var(--panel); border-top:1px solid var(--border); z-index:20; }
+    @media (max-width:900px) { .mobile-nav { display:grid; grid-template-columns:repeat(4,1fr); } .mobile-nav button { border:none; border-radius:0; padding:12px 4px; background:transparent; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="row">
+      <strong>Family Hub</strong>
+      <span id="syncStatus" class="muted">Connecting...</span>
+    </div>
+    <div class="row" id="weatherBar"><span class="muted">Weather loading...</span></div>
+    <div class="row">
+      <span id="clock" class="muted"></span>
+      <button id="pinBtn" type="button">Unlock (PIN)</button>
+    </div>
+  </header>
+
+  <main class="grid">
+    <div>
+      <section class="card" data-tab="calendar">
+        <h2>
+          <span>Dinner Calendar</span>
+          <span class="row">
+            <button id="prevWeek" type="button">&lt;</button>
+            <button id="todayBtn" type="button">Today</button>
+            <button id="nextWeek" type="button">&gt;</button>
+          </span>
+        </h2>
+        <div class="cal-grid" id="calendarGrid"></div>
+      </section>
+
+      <section class="card" data-tab="timers">
+        <h2>Kitchen Timers</h2>
+        <div class="row">
+          <button type="button" onclick="addTimer('5m',300)">+5m</button>
+          <button type="button" onclick="addTimer('15m',900)">+15m</button>
+          <button type="button" onclick="addTimer('30m',1800)">+30m</button>
+          <input id="timerLabel" placeholder="Label (e.g. Rice)" style="width:140px" />
+          <input id="timerMins" type="number" min="1" max="300" value="10" style="width:74px" />
+          <button class="primary" type="button" onclick="addCustomTimer()">Add Timer</button>
+        </div>
+        <div class="timers" id="timersList"></div>
+      </section>
+    </div>
+
+    <div>
+      <section class="card" data-tab="tonight">
+        <h2>Tonight's Dinner <span class="muted" id="selectedDateLabel"></span></h2>
+        <div class="row" style="margin-bottom:10px">
+          <select id="cookSelect">
+            <option value="">Unassigned</option>
+            <option>Mom</option><option>Dad</option><option>Joseph</option><option>Gino</option><option>Ana</option>
+          </select>
+          <input id="mealInput" placeholder="What's for dinner?" style="flex:1;min-width:160px" />
+          <select id="statusSelect">
+            <option>Planned</option><option>Shopped</option><option>Prepping</option><option>Ready</option>
+          </select>
+          <button class="primary" type="button" onclick="saveDinner()">Save</button>
+        </div>
+        <div class="muted" style="margin-bottom:6px">Who's home tonight:</div>
+        <div class="row" id="headcountBar"></div>
+      </section>
+
+      <section class="card" data-tab="groceries">
+        <h2>Grocery List</h2>
+        <div class="row">
+          <input id="groceryInput" placeholder="Add grocery item..." style="flex:1" />
+          <button class="primary" type="button" onclick="addGrocery()">Add</button>
+        </div>
+        <div class="list" id="groceryList"></div>
+      </section>
+
+      <section class="card" data-tab="notes">
+        <h2>Notice Board</h2>
+        <div class="row">
+          <input id="noteInput" placeholder="Leave a household note..." style="flex:1" />
+          <button class="primary" type="button" onclick="addNote()">Post</button>
+        </div>
+        <div class="list" id="notesList"></div>
+      </section>
+    </div>
+  </main>
+
+  <nav class="mobile-nav">
+    <button type="button" onclick="focusSection('calendar')">Calendar</button>
+    <button type="button" onclick="focusSection('tonight')">Tonight</button>
+    <button type="button" onclick="focusSection('groceries')">Groceries</button>
+    <button type="button" onclick="focusSection('timers')">Timers</button>
+  </nav>
+
+  <script>
+    const SUPABASE_URL = 'https://frhtvffaxmwekxwrqkmo.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_XgUSVB8j2R23v6leyTaFZg_gCwTWcFa';
+    const HOUSE_PIN = '2484';
+    const MEMBERS = ['Mom','Dad','Joseph','Gino','Ana'];
+    let unlocked = false, weekOffset = 0, selectedDate = isoDate(new Date());
+    let dinners = {}, groceries = [], notes = [], statuses = {}, timers = [];
+
+    const headers = { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=representation' };
+    function isoDate(d){ return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10); }
+    function requirePin(){ if(unlocked) return true; const p = prompt('Enter 4-digit House PIN:'); if(p === HOUSE_PIN){ unlocked = true; updatePinBtn(); return true; } alert('Incorrect PIN.'); return false; }
+    function updatePinBtn(){ document.getElementById('pinBtn').textContent = unlocked ? 'Unlocked (PIN)' : 'Unlock (PIN)'; }
+    function focusSection(tab){ const el = document.querySelector(`[data-tab="${tab}"]`); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); }
+
+    async function api(path, opts={}){
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { ...opts, headers: { ...headers, ...(opts.headers||{}) } });
+      if(!r.ok) throw new Error(await r.text());
+      return r.status === 204 ? null : r.json();
+    }
+
+    async function loadAll(){
+      try {
+        const [dRows, gRows, nRows, sRows] = await Promise.all([
+          api('dinners?select=*'), api('groceries?select=*&order=created_at.desc'),
+          api('notes?select=*&order=created_at.desc'), api('household_status?select=*')
+        ]);
+        dinners = Object.fromEntries((dRows||[]).map(r => [r.date, r]));
+        groceries = gRows||[]; notes = nRows||[];
+        statuses = Object.fromEntries((sRows||[]).map(r => [r.person, r.status]));
+        document.getElementById('syncStatus').textContent = 'Synced';
+      } catch(e) { document.getElementById('syncStatus').textContent = 'Offline / check RLS'; }
+      renderAll();
+    }
+
+    function renderCalendar(){
+      const grid = document.getElementById('calendarGrid');
+      const now = new Date();
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + weekOffset*7);
+      grid.innerHTML = '';
+      for(let i=0;i<7;i++){
+        const d = new Date(start); d.setDate(start.getDate()+i); const key = isoDate(d);
+        const rec = dinners[key] || {};
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'day' + (key === selectedDate ? ' selected' : '');
+        btn.innerHTML = `<strong>${d.toLocaleDateString(undefined,{weekday:'short',month:'numeric',day:'numeric'})}</strong><div class="muted">${rec.cook||'Open'}</div><div>${rec.meal||''}</div>`;
+        btn.onclick = () => { selectedDate = key; renderAll(); };
+        grid.appendChild(btn);
+      }
+      const cur = dinners[selectedDate] || {};
+      document.getElementById('selectedDateLabel').textContent = selectedDate;
+      document.getElementById('cookSelect').value = cur.cook || '';
+      document.getElementById('mealInput').value = cur.meal || '';
+      document.getElementById('statusSelect').value = cur.status || 'Planned';
+    }
+
+    function renderHeadcount(){
+      const bar = document.getElementById('headcountBar');
+      bar.innerHTML = '';
+      const states = ['Home','Late','Out'];
+      MEMBERS.forEach(m => {
+        const cur = statuses[m] || 'Home';
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'pill' + (cur === 'Home' ? ' active' : '');
+        b.textContent = `${m}: ${cur}`;
+        b.onclick = async () => {
+          if(!requirePin()) return;
+          const next = states[(states.indexOf(cur)+1)%states.length];
+          statuses[m] = next; renderHeadcount();
+          await api('household_status?on_conflict=person', { method:'POST', headers:{'Prefer':'resolution=merge-duplicates,return=representation'}, body: JSON.stringify({ person:m, status:next, updated_at:new Date().toISOString() }) });
+        };
+        bar.appendChild(b);
+      });
+    }
+
+    async function saveDinner(){
+      if(!requirePin()) return;
+      const payload = { date:selectedDate, cook:document.getElementById('cookSelect').value||'Open', meal:document.getElementById('mealInput').value.trim(), status:document.getElementById('statusSelect').value, updated_at:new Date().toISOString() };
+      dinners[selectedDate] = payload; renderCalendar();
+      await api('dinners?on_conflict=date', { method:'POST', headers:{'Prefer':'resolution=merge-duplicates,return=representation'}, body: JSON.stringify(payload) });
+    }
+
+    async function addGrocery(){
+      if(!requirePin()) return;
+      const inp = document.getElementById('groceryInput'); const item = inp.value.trim(); if(!item) return;
+      inp.value = '';
+      const [row] = await api('groceries', { method:'POST', body: JSON.stringify({ item, category:'Pantry', checked:false }) });
+      if(row){ groceries.unshift(row); renderGroceries(); }
+    }
+
+    function renderGroceries(){
+      const el = document.getElementById('groceryList'); el.innerHTML = '';
+      groceries.forEach(g => {
+        const div = document.createElement('div'); div.className = 'item';
+        div.innerHTML = `<span class="${g.checked?'done':''}">${g.item}</span><span class="row"><button type="button">${g.checked?'Undo':'Done'}</button><button type="button">Del</button></span>`;
+        const [toggleBtn, delBtn] = div.querySelectorAll('button');
+        toggleBtn.onclick = async () => { if(!requirePin()) return; g.checked = !g.checked; renderGroceries(); await api(`groceries?id=eq.${g.id}`, { method:'PATCH', body: JSON.stringify({ checked:g.checked }) }); };
+        delBtn.onclick = async () => { if(!requirePin()) return; groceries = groceries.filter(x=>x.id!==g.id); renderGroceries(); await api(`groceries?id=eq.${g.id}`, { method:'DELETE' }); };
+        el.appendChild(div);
+      });
+    }
+
+    async function addNote(){
+      if(!requirePin()) return;
+      const inp = document.getElementById('noteInput'); const text = inp.value.trim(); if(!text) return;
+      inp.value = '';
+      const [row] = await api('notes', { method:'POST', body: JSON.stringify({ text, color:'amber' }) });
+      if(row){ notes.unshift(row); renderNotes(); }
+    }
+
+    function renderNotes(){
+      const el = document.getElementById('notesList'); el.innerHTML = '';
+      notes.forEach(n => {
+        const div = document.createElement('div'); div.className = 'item';
+        div.innerHTML = `<span>${n.text}</span><button type="button">X</button>`;
+        div.querySelector('button').onclick = async () => { if(!requirePin()) return; notes = notes.filter(x=>x.id!==n.id); renderNotes(); await api(`notes?id=eq.${n.id}`, { method:'DELETE' }); };
+        el.appendChild(div);
+      });
+    }
+
+    function addTimer(label, sec){ timers.push({ id:Date.now()+Math.random(), label, remaining:sec }); renderTimers(); }
+    function addCustomTimer(){ const l = document.getElementById('timerLabel').value.trim()||'Timer'; const m = Math.max(1, Number(document.getElementById('timerMins').value)||1); addTimer(l, m*60); }
+    function renderTimers(){
+      const el = document.getElementById('timersList'); el.innerHTML = '';
+      timers.forEach(t => {
+        const mins = Math.floor(t.remaining/60), secs = t.remaining%60;
+        const div = document.createElement('div'); div.className = 'timer-box';
+        div.innerHTML = `<div class="muted">${t.label}</div><strong style="font-size:1.25rem">${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}</strong><div><button type="button">Remove</button></div>`;
+        div.querySelector('button').onclick = () => { timers = timers.filter(x=>x.id!==t.id); renderTimers(); };
+        el.appendChild(div);
+      });
+    }
+
+    async function loadWeather(){
+      try {
+        const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=42.68&longitude=-88.14&current=temperature_2m,apparent_temperature&temperature_unit=fahrenheit&timezone=America%2FChicago');
+        const j = await r.json();
+        document.getElementById('weatherBar').innerHTML = `<span>Kansasville: <strong>${Math.round(j.current.temperature_2m)}°F</strong> (feels ${Math.round(j.current.apparent_temperature)}°F)</span>`;
+      } catch { document.getElementById('weatherBar').innerHTML = '<span class="muted">Weather unavailable</span>'; }
+    }
+
+    function renderAll(){ renderCalendar(); renderHeadcount(); renderGroceries(); renderNotes(); renderTimers(); }
+    document.getElementById('pinBtn').onclick = () => { if(unlocked){ unlocked=false; updatePinBtn(); } else requirePin(); };
+    document.getElementById('prevWeek').onclick = () => { weekOffset--; renderCalendar(); };
+    document.getElementById('nextWeek').onclick = () => { weekOffset++; renderCalendar(); };
+    document.getElementById('todayBtn').onclick = () => { weekOffset=0; selectedDate=isoDate(new Date()); renderAll(); };
+    setInterval(() => {
+      document.getElementById('clock').textContent = new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+      timers.forEach(t => { if(t.remaining>0) t.remaining--; });
+      if(timers.length) renderTimers();
+    }, 1000);
+    loadWeather(); loadAll(); setInterval(loadAll, 8000);
+  </script>
+</body>
+</html>
