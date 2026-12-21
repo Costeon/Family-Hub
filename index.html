@@ -309,43 +309,51 @@
     }
 
     async function loadWeather(){
+      const bar = document.getElementById('weatherBar');
+      const hg = document.getElementById('hourlyGrid');
       try {
-        const ptRes = await fetch('https://api.weather.gov/points/42.7033,-88.1252');
+        const ptRes = await fetch('https://api.weather.gov/points/42.7033,-88.1252', { headers: { 'Accept': 'application/geo+json' } });
+        if (!ptRes.ok) throw new Error('NWS ' + ptRes.status);
         const pt = await ptRes.json();
-        const hourlyUrl = pt.properties.forecastHourly;
-        const [hrRes, alRes] = await Promise.all([
-          fetch(hourlyUrl),
-          fetch('https://api.weather.gov/alerts/active?point=42.7033,-88.1252')
-        ]);
+        const hrRes = await fetch(pt.properties.forecastHourly, { headers: { 'Accept': 'application/geo+json' } });
+        if (!hrRes.ok) throw new Error('NWS hourly ' + hrRes.status);
         const hrData = await hrRes.json();
-        const alData = await alRes.json();
-        const periods = (hrData.properties && hrData.properties.periods) ? hrData.properties.periods : [];
-        if (!periods.length) throw new Error('No hourly periods');
+        const periods = hrData.properties?.periods || [];
+        if (!periods.length) throw new Error('No NWS periods');
         const cur = periods[0];
-        const bar = document.getElementById('weatherBar');
         bar.innerHTML = `<button type="button" class="weather-btn" id="weatherToggleBtn">Eagle Lake: <strong>${cur.temperature}&deg;${cur.temperatureUnit}</strong> (${cur.shortForecast}) &blacktriangledown;</button>`;
-        document.getElementById('weatherToggleBtn').onclick = () => {
-          document.getElementById('weatherPanel').classList.toggle('open');
-        };
-        const hg = document.getElementById('hourlyGrid');
+        document.getElementById('weatherToggleBtn').onclick = () => document.getElementById('weatherPanel').classList.toggle('open');
         hg.innerHTML = '';
-        const alerts = (alData.features || []).map(f => f.properties && f.properties.event).filter(Boolean);
-        if (alerts.length) {
-          const alertDiv = document.createElement('div');
-          alertDiv.style.cssText = 'grid-column:1/-1;background:rgba(245,158,11,0.14);border:1px solid #f59e0b;border-radius:10px;padding:8px 10px;font-size:0.84rem;color:#fde68a;';
-          alertDiv.textContent = 'Alert: ' + [...new Set(alerts)].join(' • ');
-          hg.appendChild(alertDiv);
-        }
         periods.slice(0, 12).forEach(p => {
           const label = new Date(p.startTime).toLocaleTimeString([], { hour: 'numeric' });
-          const rain = (p.probabilityOfPrecipitation && p.probabilityOfPrecipitation.value != null) ? p.probabilityOfPrecipitation.value : 0;
+          const rain = p.probabilityOfPrecipitation?.value ?? 0;
           const card = document.createElement('div');
           card.className = 'hour-card';
           card.innerHTML = `<div class="muted">${label}</div><strong style="font-size:1.05rem">${p.temperature}&deg;${p.temperatureUnit}</strong><div class="muted">${rain}% rain</div><div style="font-size:0.74rem;margin-top:2px">${p.shortForecast}</div>`;
           hg.appendChild(card);
         });
-      } catch {
-        document.getElementById('weatherBar').innerHTML = '<span class="muted">Weather unavailable</span>';
+      } catch (err) {
+        try {
+          const url = 'https://api.open-meteo.com/v1/forecast?latitude=42.7033&longitude=-88.1252&current=temperature_2m,apparent_temperature&hourly=temperature_2m,precipitation_probability&temperature_unit=fahrenheit&timezone=America%2FChicago&forecast_days=1';
+          const r = await fetch(url);
+          const j = await r.json();
+          const curT = Math.round(j.current.temperature_2m);
+          bar.innerHTML = `<button type="button" class="weather-btn" id="weatherToggleBtn">Eagle Lake: <strong>${curT}&deg;F</strong> (fallback) &blacktriangledown;</button>`;
+          document.getElementById('weatherToggleBtn').onclick = () => document.getElementById('weatherPanel').classList.toggle('open');
+          hg.innerHTML = '';
+          (j.hourly.time || []).forEach((t, idx) => {
+            if (Number(t.slice(11,13)) < new Date().getHours()) return;
+            const label = new Date(t).toLocaleTimeString([], { hour: 'numeric' });
+            const temp = Math.round(j.hourly.temperature_2m[idx]);
+            const rain = j.hourly.precipitation_probability[idx] ?? 0;
+            const card = document.createElement('div');
+            card.className = 'hour-card';
+            card.innerHTML = `<div class="muted">${label}</div><strong style="font-size:1.05rem">${temp}&deg;F</strong><div class="muted">${rain}% rain</div>`;
+            hg.appendChild(card);
+          });
+        } catch {
+          bar.innerHTML = `<span class="muted">Weather unavailable (${err.message || 'fetch failed'})</span>`;
+        }
       }
     }
     function renderAll(){ renderCalendar(); renderHeadcount(); renderGroceries(); renderNotes(); renderTimers(); }
