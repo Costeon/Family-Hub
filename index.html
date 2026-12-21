@@ -292,7 +292,7 @@
       try {
         const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=42.68&longitude=-88.14&current=temperature_2m,apparent_temperature&temperature_unit=fahrenheit&timezone=America%2FChicago');
         const j = await r.json();
-        document.getElementById('weatherBar').innerHTML = `<span>Kansasville: <strong>${Math.round(j.current.temperature_2m)}Ã‚&deg;F</strong> (feels ${Math.round(j.current.apparent_temperature)}Ã‚&deg;F)</span>`;
+        document.getElementById('weatherBar').innerHTML = `<span>Kansasville: <strong>${Math.round(j.current.temperature_2m)}&deg;F</strong> (feels ${Math.round(j.current.apparent_temperature)}&deg;F)</span>`;
       } catch { document.getElementById('weatherBar').innerHTML = '<span class="muted">Weather unavailable</span>'; }
     }
 
