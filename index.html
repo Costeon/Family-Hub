@@ -649,5 +649,102 @@
     else setup();
   })();
 </script>
+<style id="familyhubCopySummaryStyles">
+  .fh-summary-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  #fhCopyDinnerBtn {
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    background: rgba(30, 41, 59, 0.7);
+    color: #e2e8f0;
+    font-size: 0.85rem;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  #fhCopyDinnerBtn.copied {
+    border-color: rgba(74, 222, 128, 0.65);
+    color: #86efac;
+  }
+</style>
+
+<script id="familyhubCopySummaryScript">
+  (function() {
+    const buildPayload = () => {
+      const dinnerCard = document.getElementById('dinnerCard');
+      const meal = (document.getElementById('fhSummaryMeal')?.textContent || '').trim();
+      const meta = (document.getElementById('fhSummaryMeta')?.textContent || '').trim();
+      const pills = dinnerCard
+        ? [...dinnerCard.querySelectorAll('button')].filter(b => {
+            const t = (b.textContent || '').trim();
+            return /:\s*(home|late|out|away|maybe)/i.test(t) || b.getAttribute('aria-pressed') !== null;
+          }).map(b => b.textContent.trim())
+        : [];
+      const lines = ["Tonight's Dinner: " + (meal || 'No meal planned yet')];
+      if (meta) lines.push(meta);
+      if (pills.length) lines.push("Who's home: " + pills.join(', '));
+      return lines.join('\n');
+    };
+
+    const writeClipboard = async (text) => {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.cssText = 'position:fixed;opacity:0;left:-9999px;';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    };
+
+    const wireCopyBtn = () => {
+      const summary = document.getElementById('fhTonightSummary');
+      const editBtn = document.getElementById('fhEditTodayBtn');
+      if (!summary || !editBtn || document.getElementById('fhCopyDinnerBtn')) return;
+
+      const actions = document.createElement('div');
+      actions.className = 'fh-summary-actions';
+      editBtn.replaceWith(actions);
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.id = 'fhCopyDinnerBtn';
+      copyBtn.textContent = 'Copy';
+
+      actions.appendChild(copyBtn);
+      actions.appendChild(editBtn);
+
+      copyBtn.addEventListener('click', async () => {
+        const original = 'Copy';
+        try {
+          await writeClipboard(buildPayload());
+          copyBtn.textContent = 'Copied!';
+          copyBtn.classList.add('copied');
+        } catch {
+          copyBtn.textContent = 'Failed';
+        }
+        setTimeout(() => {
+          copyBtn.textContent = original;
+          copyBtn.classList.remove('copied');
+        }, 1600);
+      });
+    };
+
+    const observer = new MutationObserver(wireCopyBtn);
+    const start = () => {
+      wireCopyBtn();
+      observer.observe(document.body, { childList: true, subtree: true });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+  })();
+</script>
 </body>
 </html>
