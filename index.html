@@ -777,5 +777,371 @@
     else applyNeedsLabels();
   })();
 </script>
+<style id="familyhubTimerV2Styles">
+  .fh-timer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .fh-timer-head h2, .fh-timer-head h3 { margin: 0; }
+  .fh-timer-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .fh-tbtn {
+    padding: 8px 13px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: rgba(30, 41, 59, 0.75);
+    color: #e2e8f0;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  .fh-tbtn-primary {
+    border-color: rgba(56, 189, 248, 0.65);
+    background: #38bdf8;
+    color: #0f172a;
+    font-weight: 600;
+  }
+  .fh-tbtn-sound {
+    padding: 6px 11px;
+    font-size: 0.82rem;
+    border-color: rgba(56, 189, 248, 0.45);
+    background: rgba(56, 189, 248, 0.14);
+    color: #e0f2fe;
+  }
+  #fhStopAlarmBtn {
+    display: none;
+    width: 100%;
+    margin-bottom: 12px;
+    padding: 11px;
+    border-radius: 10px;
+    border: 1px solid rgba(248, 113, 113, 0.75);
+    background: rgba(239, 68, 68, 0.25);
+    color: #fecaca;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  #fhStopAlarmBtn.ringing { display: block; }
+  .fh-timer-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .fh-timer-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: rgba(15, 23, 42, 0.65);
+  }
+  .fh-timer-item.done {
+    border-color: rgba(248, 113, 113, 0.75);
+    background: rgba(127, 29, 29, 0.35);
+  }
+  .fh-timer-title { font-weight: 600; color: #f8fafc; font-size: 0.95rem; }
+  .fh-timer-clock { font-variant-numeric: tabular-nums; font-size: 1.25rem; font-weight: 700; color: #38bdf8; }
+  .fh-timer-item.done .fh-timer-clock { color: #fca5a5; }
+  .fh-timer-actions { display: flex; gap: 6px; }
+  .fh-timer-actions button {
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    background: rgba(30, 41, 59, 0.8);
+    color: #e2e8f0;
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+  #fhTimerModalOverlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(2, 6, 23, 0.75);
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  #fhTimerModalOverlay.open { display: flex; }
+  #fhTimerModal {
+    width: 100%;
+    max-width: 380px;
+    border-radius: 14px;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    background: #0f172a;
+    padding: 16px;
+    color: #f8fafc;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+  }
+  #fhTimerModal h3 { margin: 0 0 12px 0; font-size: 1.05rem; }
+  .fh-tm-field { margin-bottom: 12px; }
+  .fh-tm-field label { display: block; font-size: 0.82rem; color: #94a3b8; margin-bottom: 4px; }
+  .fh-tm-field input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: rgba(30, 41, 59, 0.85);
+    color: #f8fafc;
+    font-size: 0.95rem;
+  }
+  .fh-tm-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .fh-tm-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+</style>
+
+<script id="familyhubTimerV2Script">
+  (function() {
+    const STORAGE_KEY = 'fh_kitchen_timers_v2';
+    let timers = [];
+    let audioCtx = null;
+    let ringInterval = null;
+
+    const loadTimers = () => {
+      try { timers = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
+      catch { timers = []; }
+    };
+    const saveTimers = () => {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(timers)); } catch {}
+    };
+
+    const unlockAudio = () => {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    };
+
+    const playChimeOnce = () => {
+      const ctx = unlockAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      [0, 0.22, 0.44].forEach((offset) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, now + offset);
+        gain.gain.setValueAtTime(0.001, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.35, now + offset + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.16);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.18);
+      });
+      if (navigator.vibrate) navigator.vibrate([220, 100, 220, 100, 220]);
+    };
+
+    const stopAlarm = () => {
+      if (ringInterval) { clearInterval(ringInterval); ringInterval = null; }
+      const btn = document.getElementById('fhStopAlarmBtn');
+      if (btn) btn.classList.remove('ringing');
+    };
+
+    const startAlarm = () => {
+      stopAlarm();
+      playChimeOnce();
+      let count = 1;
+      const btn = document.getElementById('fhStopAlarmBtn');
+      if (btn) btn.classList.add('ringing');
+      ringInterval = setInterval(() => {
+        playChimeOnce();
+        count++;
+        if (count >= 8) stopAlarm();
+      }, 1500);
+    };
+
+    const fmtTime = (ms) => {
+      const totalSec = Math.max(0, Math.ceil(ms / 1000));
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      const pad = (n) => String(n).padStart(2, '0');
+      return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+    };
+
+    const setup = () => {
+      const card = document.querySelector('section[data-tab="timers"]');
+      if (!card) return;
+      loadTimers();
+
+      card.innerHTML = `
+        <div class="fh-timer-head">
+          <h2>Kitchen Timers</h2>
+          <button type="button" class="fh-tbtn fh-tbtn-sound" id="fhTestSoundBtn">Test Sound</button>
+        </div>
+        <button type="button" id="fhStopAlarmBtn">Stop Timer Alarm</button>
+        <div class="fh-timer-presets">
+          <button type="button" class="fh-tbtn" data-preset-min="5">5m</button>
+          <button type="button" class="fh-tbtn" data-preset-min="10">10m</button>
+          <button type="button" class="fh-tbtn" data-preset-min="15">15m</button>
+          <button type="button" class="fh-tbtn" data-preset-min="30">30m</button>
+          <button type="button" class="fh-tbtn" data-preset-min="60">1h</button>
+          <button type="button" class="fh-tbtn fh-tbtn-primary" id="fhCustomTimerBtn">Custom Timer</button>
+        </div>
+        <div class="fh-timer-list" id="fhTimerList"></div>
+      `;
+
+      let overlay = document.getElementById('fhTimerModalOverlay');
+      if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'fhTimerModalOverlay';
+        overlay.innerHTML = `
+          <div id="fhTimerModal" role="dialog" aria-modal="true">
+            <h3 id="fhTimerModalHeading">Start Timer</h3>
+            <div class="fh-tm-field">
+              <label for="fhTmTitle">Title (optional)</label>
+              <input id="fhTmTitle" type="text" placeholder="e.g., Rice, Cookies, Smoker..." autocomplete="off">
+            </div>
+            <div class="fh-tm-row">
+              <div class="fh-tm-field">
+                <label for="fhTmHours">Hours</label>
+                <input id="fhTmHours" type="number" min="0" max="24" inputmode="numeric" value="0">
+              </div>
+              <div class="fh-tm-field">
+                <label for="fhTmMins">Minutes</label>
+                <input id="fhTmMins" type="number" min="0" max="59" inputmode="numeric" value="15">
+              </div>
+            </div>
+            <div class="fh-tm-btns">
+              <button type="button" class="fh-tbtn" id="fhTmCancel">Cancel</button>
+              <button type="button" class="fh-tbtn fh-tbtn-primary" id="fhTmStart">Start Timer</button>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(overlay);
+      }
+
+      const listEl = document.getElementById('fhTimerList');
+      const titleInput = document.getElementById('fhTmTitle');
+      const hrsInput = document.getElementById('fhTmHours');
+      const minsInput = document.getElementById('fhTmMins');
+      const modalHeading = document.getElementById('fhTimerModalHeading');
+
+      const openModal = (hrs, mins, heading) => {
+        unlockAudio();
+        modalHeading.textContent = heading;
+        titleInput.value = '';
+        hrsInput.value = String(hrs);
+        minsInput.value = String(mins);
+        overlay.classList.add('open');
+        setTimeout(() => titleInput.focus(), 50);
+      };
+
+      const closeModal = () => overlay.classList.remove('open');
+
+      card.querySelectorAll('[data-preset-min]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const total = parseInt(btn.getAttribute('data-preset-min'), 10) || 0;
+          openModal(Math.floor(total / 60), total % 60, `Start ${btn.textContent} Timer`);
+        });
+      });
+
+      document.getElementById('fhCustomTimerBtn').addEventListener('click', () => {
+        openModal(0, 10, 'Custom Timer');
+      });
+
+      document.getElementById('fhTestSoundBtn').addEventListener('click', () => playChimeOnce());
+      document.getElementById('fhStopAlarmBtn').addEventListener('click', stopAlarm);
+      document.getElementById('fhTmCancel').addEventListener('click', closeModal);
+      overlay.addEventListener('click', (e) => { if (e.target === overlay) closeModal(); });
+
+      document.getElementById('fhTmStart').addEventListener('click', () => {
+        unlockAudio();
+        const h = Math.max(0, parseInt(hrsInput.value, 10) || 0);
+        const m = Math.max(0, parseInt(minsInput.value, 10) || 0);
+        const totalMs = (h * 3600 + m * 60) * 1000;
+        if (totalMs <= 0) return;
+
+        const label = (titleInput.value || '').trim() || (h > 0 ? `${h}h ${m}m Timer` : `${m}m Timer`);
+        timers.push({
+          id: Date.now() + Math.random(),
+          title: label,
+          endTime: Date.now() + totalMs,
+          pausedMs: null,
+          rung: false
+        });
+        saveTimers();
+        closeModal();
+        render();
+      });
+
+      const render = () => {
+        const now = Date.now();
+        let changed = false;
+        timers.forEach((t) => {
+          if (t.pausedMs === null && t.endTime <= now && !t.rung) {
+            t.rung = true;
+            changed = true;
+            startAlarm();
+          }
+        });
+        if (changed) saveTimers();
+
+        if (!timers.length) {
+          listEl.innerHTML = '<div style="color:#94a3b8;font-size:0.88rem;">No active timers.</div>';
+          return;
+        }
+
+        listEl.innerHTML = timers.map((t) => {
+          const rem = t.pausedMs !== null ? t.pausedMs : Math.max(0, t.endTime - now);
+          const done = t.pausedMs === null && rem <= 0;
+          return `
+            <div class="fh-timer-item ${done ? 'done' : ''}" data-tid="${t.id}">
+              <div>
+                <div class="fh-timer-title">${t.title.replace(/</g, '&lt;')}</div>
+                <div class="fh-timer-clock">${done ? 'Done!' : fmtTime(rem)}</div>
+              </div>
+              <div class="fh-timer-actions">
+                ${done ? '' : `<button type="button" data-act="toggle">${t.pausedMs !== null ? 'Resume' : 'Pause'}</button>`}
+                <button type="button" data-act="del">✕</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      };
+
+      listEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-act]');
+        if (!btn) return;
+        unlockAudio();
+        const row = btn.closest('.fh-timer-item');
+        const id = Number(row.getAttribute('data-tid'));
+        const idx = timers.findIndex((t) => t.id === id);
+        if (idx === -1) return;
+
+        const act = btn.getAttribute('data-act');
+        if (act === 'del') {
+          timers.splice(idx, 1);
+          if (!timers.some((t) => t.rung)) stopAlarm();
+        } else if (act === 'toggle') {
+          const t = timers[idx];
+          if (t.pausedMs === null) {
+            t.pausedMs = Math.max(0, t.endTime - Date.now());
+          } else {
+            t.endTime = Date.now() + t.pausedMs;
+            t.pausedMs = null;
+          }
+        }
+        saveTimers();
+        render();
+      });
+
+      render();
+      setInterval(render, 500);
+    };
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setup);
+    else setup();
+  })();
+</script>
 </body>
 </html>
