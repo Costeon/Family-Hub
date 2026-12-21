@@ -20,6 +20,7 @@
     button { cursor:pointer; }
     button.primary { background:var(--accent); color:#062033; border:none; font-weight:600; }
     .cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; }
+    .cal-head { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; margin-bottom:6px; text-align:center; color:var(--muted); font-size:0.78rem; }
     .day { background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:8px; min-height:84px; text-align:left; }
     .day.selected { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
     .pill { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; border:1px solid var(--border); background:#0f172a; font-size:0.85rem; }
@@ -55,7 +56,7 @@
           <span class="row">
             <button id="prevWeek" type="button">&lt;</button>
             <button id="todayBtn" type="button">Today</button>
-            <button id="nextWeek" type="button">&gt;</button>
+            <button id="nextWeek" type="button">&gt;</button>`n            <button id="viewModeBtn" type="button">Month</button>
           </span>
         </h2>
         <div class="cal-grid" id="calendarGrid"></div>
@@ -125,7 +126,7 @@
     const SUPABASE_KEY = 'sb_publishable_XgUSVB8j2R23v6leyTaFZg_gCwTWcFa';
     const HOUSE_PIN = '2484';
     const MEMBERS = ['Mom','Dad','Joseph','Gino','Ana'];
-    let unlocked = false, weekOffset = 0, selectedDate = isoDate(new Date());
+    let unlocked = false, weekOffset = 0, monthOffset = 0, calMode = 'week', selectedDate = isoDate(new Date());
     let dinners = {}, groceries = [], notes = [], statuses = {}, timers = [];
 
     const headers = { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=representation' };
@@ -157,19 +158,46 @@
     function renderCalendar(){
       const grid = document.getElementById('calendarGrid');
       const now = new Date();
-      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + weekOffset*7);
+      let wrap = document.getElementById('calDowHeader');
+      if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.id = 'calDowHeader';
+        wrap.className = 'cal-head';
+        wrap.innerHTML = '<span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>';
+        grid.parentNode.insertBefore(wrap, grid);
+      }
       grid.innerHTML = '';
-      for(let i=0;i<7;i++){
-        const d = new Date(start); d.setDate(start.getDate()+i); const key = isoDate(d);
-        const rec = dinners[key] || {};
-        const btn = document.createElement('button');
-        btn.type = 'button'; btn.className = 'day' + (key === selectedDate ? ' selected' : '');
-        btn.innerHTML = `<strong>${d.toLocaleDateString(undefined,{weekday:'short',month:'numeric',day:'numeric'})}</strong><div class="muted">${rec.cook||'Open'}</div><div>${rec.meal||''}</div>`;
-        btn.onclick = () => { selectedDate = key; renderAll(); };
-        grid.appendChild(btn);
+      if (calMode === 'week') {
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + weekOffset*7);
+        for (let i=0;i<7;i++) {
+          const d = new Date(start); d.setDate(start.getDate()+i); const key = isoDate(d);
+          const rec = dinners[key] || {};
+          const btn = document.createElement('button');
+          btn.type = 'button'; btn.className = 'day' + (key === selectedDate ? ' selected' : '');
+          btn.innerHTML = `<strong>${d.toLocaleDateString(undefined,{weekday:'short',month:'numeric',day:'numeric'})}</strong><div class="muted">${rec.cook||'Open'}</div><div>${rec.meal||''}</div>`;
+          btn.onclick = () => { selectedDate = key; renderAll(); };
+          grid.appendChild(btn);
+        }
+      } else {
+        const first = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
+        const startPad = first.getDay();
+        const daysInMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+        for (let p=0; p<startPad; p++) {
+          const blank = document.createElement('div'); blank.className = 'day'; blank.style.opacity = '0.35'; grid.appendChild(blank);
+        }
+        for (let day=1; day<=daysInMonth; day++) {
+          const d = new Date(first.getFullYear(), first.getMonth(), day); const key = isoDate(d);
+          const rec = dinners[key] || {};
+          const btn = document.createElement('button');
+          btn.type = 'button'; btn.className = 'day' + (key === selectedDate ? ' selected' : '');
+          btn.style.minHeight = '68px';
+          btn.innerHTML = `<strong>${day}</strong><div class="muted">${rec.cook||'Open'}</div><div style="font-size:0.78rem">${rec.meal||''}</div>`;
+          btn.onclick = () => { selectedDate = key; renderAll(); };
+          grid.appendChild(btn);
+        }
       }
       const cur = dinners[selectedDate] || {};
-      document.getElementById('selectedDateLabel').textContent = selectedDate;
+      document.getElementById('selectedDateLabel').textContent = selectedDate + (calMode === 'month' ? ' (' + new Date(now.getFullYear(), now.getMonth()+monthOffset, 1).toLocaleDateString(undefined,{month:'short',year:'numeric'}) + ')' : '');
       const mealEl = document.getElementById('mealInput');
       const cookEl = document.getElementById('cookSelect');
       const statusEl = document.getElementById('statusSelect');
@@ -179,8 +207,8 @@
         mealEl.value = cur.meal || '';
         statusEl.value = cur.status || 'Planned';
       }
+      document.getElementById('viewModeBtn').textContent = calMode === 'week' ? 'Month' : 'Week';
     }
-
     function renderHeadcount(){
       const bar = document.getElementById('headcountBar');
       bar.innerHTML = '';
@@ -264,15 +292,16 @@
       try {
         const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=42.68&longitude=-88.14&current=temperature_2m,apparent_temperature&temperature_unit=fahrenheit&timezone=America%2FChicago');
         const j = await r.json();
-        document.getElementById('weatherBar').innerHTML = `<span>Kansasville: <strong>${Math.round(j.current.temperature_2m)}°F</strong> (feels ${Math.round(j.current.apparent_temperature)}°F)</span>`;
+        document.getElementById('weatherBar').innerHTML = `<span>Kansasville: <strong>${Math.round(j.current.temperature_2m)}Â°F</strong> (feels ${Math.round(j.current.apparent_temperature)}Â°F)</span>`;
       } catch { document.getElementById('weatherBar').innerHTML = '<span class="muted">Weather unavailable</span>'; }
     }
 
     function renderAll(){ renderCalendar(); renderHeadcount(); renderGroceries(); renderNotes(); renderTimers(); }
     document.getElementById('pinBtn').onclick = () => { if(unlocked){ unlocked=false; updatePinBtn(); } else requirePin(); };
-    document.getElementById('prevWeek').onclick = () => { weekOffset--; renderCalendar(); };
-    document.getElementById('nextWeek').onclick = () => { weekOffset++; renderCalendar(); };
-    document.getElementById('todayBtn').onclick = () => { weekOffset=0; selectedDate=isoDate(new Date()); renderAll(); };
+    document.getElementById('prevWeek').onclick = () => { if(calMode==='week') weekOffset--; else monthOffset--; renderCalendar(); };
+    document.getElementById('nextWeek').onclick = () => { if(calMode==='week') weekOffset++; else monthOffset++; renderCalendar(); };
+    document.getElementById('todayBtn').onclick = () => { weekOffset=0; monthOffset=0; selectedDate=isoDate(new Date()); renderAll(); };
+    document.getElementById('viewModeBtn').onclick = () => { calMode = calMode === 'week' ? 'month' : 'week'; renderCalendar(); };
     setInterval(() => {
       document.getElementById('clock').textContent = new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
       timers.forEach(t => { if(t.remaining>0) t.remaining--; });
