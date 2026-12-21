@@ -76,8 +76,8 @@
     }
     .card > div[style*="display:flex"],
     .card form,
-    #timersCard > div,
-    #dinnerCard > div {
+    section[data-tab="timers"] > div,
+    section[data-tab="tonight"] > div {
       flex-wrap: wrap !important;
     }
     input, select, button {
@@ -426,7 +426,7 @@
   }
 
   /* Read-only Tonight's Dinner summary */
-  #dinnerCard.fh-readonly .fh-edit-controls {
+  section[data-tab="tonight"].fh-readonly .fh-edit-controls {
     display: none !important;
   }
   #fhTonightSummary {
@@ -515,15 +515,15 @@
   }
 
   /* Tools view hides Kitchen Timers on main dashboard */
-  #timersCard.fh-hidden-in-main { display: none !important; }
-  body.fh-tools-open #timersCard { display: block !important; }
+  section[data-tab="timers"].fh-hidden-in-main { display: none !important; }
+  body.fh-tools-open section[data-tab="timers"] { display: block !important; }
 </style>
 
 <script id="familyhubDashboardV2Script">
   (function() {
     const setup = () => {
-      const dinnerCard = document.getElementById('dinnerCard');
-      const timersCard = document.getElementById('timersCard');
+      const dinnerCard = document.querySelector('section[data-tab="tonight"]');
+      const timersCard = document.querySelector('section[data-tab="timers"]');
       if (!dinnerCard) return;
 
       // 1. Wrap the original dinner form controls so we can move them into the modal
@@ -675,7 +675,7 @@
 <script id="familyhubCopySummaryScript">
   (function() {
     const buildPayload = () => {
-      const dinnerCard = document.getElementById('dinnerCard');
+      const dinnerCard = document.querySelector('section[data-tab="tonight"]');
       const meal = (document.getElementById('fhSummaryMeal')?.textContent || '').trim();
       const meta = (document.getElementById('fhSummaryMeta')?.textContent || '').trim();
       const pills = dinnerCard
