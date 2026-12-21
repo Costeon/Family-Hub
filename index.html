@@ -46,6 +46,45 @@
     .hour-card { background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:8px; text-align:center; font-size:0.82rem; }
     .mobile-nav { display:grid; grid-template-columns:repeat(4,1fr); } .mobile-nav button { border:none; border-radius:0; padding:12px 4px; background:transparent; } }
   </style>
+<style id="familyhubMobileFix">
+  html, body { max-width: 100%; overflow-x: hidden; }
+  *, *::before, *::after { box-sizing: border-box; min-width: 0; }
+  @media (max-width: 640px) {
+    header, .topbar, .app-header {
+      flex-wrap: wrap !important;
+      gap: 8px !important;
+      padding: 10px 12px !important;
+    }
+    .weather-btn {
+      max-width: 100% !important;
+      white-space: normal !important;
+      text-align: left !important;
+      font-size: 0.85rem !important;
+    }
+    .cal-head, .cal-grid {
+      gap: 4px !important;
+    }
+    .cal-head { font-size: 0.7rem !important; }
+    .cal-grid .day {
+      padding: 6px 4px !important;
+      font-size: 0.72rem !important;
+      overflow-wrap: anywhere !important;
+    }
+    .card, section, .panel {
+      max-width: 100% !important;
+      overflow-x: hidden !important;
+    }
+    .card > div[style*="display:flex"],
+    .card form,
+    #timersCard > div,
+    #dinnerCard > div {
+      flex-wrap: wrap !important;
+    }
+    input, select, button {
+      max-width: 100% !important;
+    }
+  }
+</style>
 </head>
 <body>
   <header>
