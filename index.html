@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
@@ -170,9 +170,15 @@
       }
       const cur = dinners[selectedDate] || {};
       document.getElementById('selectedDateLabel').textContent = selectedDate;
-      document.getElementById('cookSelect').value = cur.cook || '';
-      document.getElementById('mealInput').value = cur.meal || '';
-      document.getElementById('statusSelect').value = cur.status || 'Planned';
+      const mealEl = document.getElementById('mealInput');
+      const cookEl = document.getElementById('cookSelect');
+      const statusEl = document.getElementById('statusSelect');
+      const editingDinner = [mealEl, cookEl, statusEl].includes(document.activeElement) || mealEl.dataset.dirty === '1';
+      if (!editingDinner) {
+        cookEl.value = (cur.cook && cur.cook !== 'Open') ? cur.cook : '';
+        mealEl.value = cur.meal || '';
+        statusEl.value = cur.status || 'Planned';
+      }
     }
 
     function renderHeadcount(){
@@ -194,10 +200,12 @@
       });
     }
 
+    document.getElementById('mealInput').addEventListener('input', e => { e.target.dataset.dirty = '1'; });
+    document.getElementById('cookSelect').addEventListener('change', () => { document.getElementById('mealInput').dataset.dirty = '1'; });
     async function saveDinner(){
       if(!requirePin()) return;
       const payload = { date:selectedDate, cook:document.getElementById('cookSelect').value||'Open', meal:document.getElementById('mealInput').value.trim(), status:document.getElementById('statusSelect').value, updated_at:new Date().toISOString() };
-      dinners[selectedDate] = payload; renderCalendar();
+      document.getElementById('mealInput').dataset.dirty = '0'; dinners[selectedDate] = payload; renderCalendar();
       await api('dinners?on_conflict=date', { method:'POST', headers:{'Prefer':'resolution=merge-duplicates,return=representation'}, body: JSON.stringify(payload) });
     }
 
