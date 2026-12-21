@@ -749,5 +749,33 @@
     else start();
   })();
 </script>
+<style id="familyhubRunningLowStyles">
+  section[data-tab="groceries"] input[type="checkbox"]:checked + span,
+  section[data-tab="groceries"] input[type="checkbox"]:checked + label,
+  section[data-tab="groceries"] li:has(input[type="checkbox"]:checked) {
+    text-decoration: line-through;
+    opacity: 0.55;
+  }
+</style>
+
+<script id="familyhubRunningLowScript">
+  (function() {
+    const applyNeedsLabels = () => {
+      const card = document.querySelector('section[data-tab="groceries"]');
+      if (card) {
+        const heading = card.querySelector('h2, h3');
+        if (heading) heading.textContent = 'Running Low/Need';
+        const input = card.querySelector('input[type="text"], input:not([type])');
+        if (input) input.placeholder = "Add item we're low on...";
+      }
+      const navItems = [...document.querySelectorAll('nav button, .bottom-nav button, footer button, nav a')];
+      const grocTab = navItems.find(el => /groceries/i.test(el.textContent || ''));
+      if (grocTab) grocTab.textContent = 'Needs';
+    };
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyNeedsLabels);
+    else applyNeedsLabels();
+  })();
+</script>
 </body>
 </html>
