@@ -976,5 +976,52 @@
     else setup();
   })();
 </script>
-<style id="fhForceModalFix">section[data-tab="tonight"] .row:has(#mealInput),section[data-tab="tonight"] .fh-edit-controls{display:none!important}#fhDinnerModalOverlay .row:has(#mealInput){display:flex!important;flex-direction:column!important;gap:10px!important}</style><script id="fhForceModalScript">document.addEventListener("click",function(e){if(e.target.closest(".cal-grid .day")){setTimeout(function(){var o=document.getElementById("fhDinnerModalOverlay");var b=document.getElementById("fhDinnerModalBody");var r=document.querySelector("section[data-tab=\"tonight\"] .row:has(#mealInput)");if(b&&r&&!b.contains(r))b.appendChild(r);if(o)o.classList.add("open");},80);}});</script></body>
+<style id="fhForceModalFix">section[data-tab="tonight"] .row:has(#mealInput),section[data-tab="tonight"] .fh-edit-controls{display:none!important}#fhDinnerModalOverlay .row:has(#mealInput){display:flex!important;flex-direction:column!important;gap:10px!important}</style><script id="fhForceModalScript">document.addEventListener("click",function(e){if(e.target.closest(".cal-grid .day")){setTimeout(function(){var o=document.getElementById("fhDinnerModalOverlay");var b=document.getElementById("fhDinnerModalBody");var r=document.querySelector("section[data-tab=\"tonight\"] .row:has(#mealInput)");if(b&&r&&!b.contains(r))b.appendChild(r);if(o)o.classList.add("open");},80);}});</script><style id="fhHeaderAndCopyFix">
+  #fhCopyDinnerBtn, .fh-summary-actions { display: none !important; }
+</style>
+<script id="fhHeaderAndCopyFixScript">
+  (function() {
+    const updateDinnerHeading = () => {
+      const h2 = document.querySelector('section[data-tab="tonight"] h2');
+      const labelEl = document.getElementById('selectedDateLabel');
+      if (!h2 || !labelEl) return;
+
+      const labelText = labelEl.textContent || '';
+      const m = labelText.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+      if (!m) return;
+
+      const sel = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      const now = new Date();
+      const isToday = sel.getFullYear() === now.getFullYear() &&
+                      sel.getMonth() === now.getMonth() &&
+                      sel.getDate() === now.getDate();
+
+      const nextTitle = isToday
+        ? "Tonight's Dinner "
+        : sel.toLocaleDateString(undefined, { weekday: 'long' }) + "'s Dinner ";
+
+      const firstNode = h2.firstChild;
+      if (firstNode && firstNode.nodeType === 3) {
+        if (firstNode.nodeValue !== nextTitle) firstNode.nodeValue = nextTitle;
+      } else {
+        h2.insertBefore(document.createTextNode(nextTitle), h2.firstChild);
+      }
+    };
+
+    const start = () => {
+      updateDinnerHeading();
+      window.addEventListener('fh:dinner-state-updated', updateDinnerHeading);
+      document.addEventListener('click', (e) => {
+        if (e.target.closest('.cal-grid .day') || e.target.closest('#todayBtn')) {
+          setTimeout(updateDinnerHeading, 60);
+        }
+      });
+      setInterval(updateDinnerHeading, 500);
+    };
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+  })();
+</script>
+</body>
 </html>
