@@ -1804,5 +1804,54 @@
     else init();
   })();
 </script>
+<script id="fhTonightHydrateFix">
+  (function() {
+    const syncTonightBox = () => {
+      const box = document.getElementById('fhTonightSummary');
+      if (!box) return;
+      const labelMatch = (document.getElementById('selectedDateLabel')?.textContent || '').match(/\b(\d{4}-\d{2}-\d{2})\b/);
+      const dateKey = (typeof selectedDate === 'string' && selectedDate)
+        || (labelMatch ? labelMatch[1] : new Date().toISOString().slice(0, 10));
+
+      const rec = (typeof dinners === 'object' && dinners && dinners[dateKey]) ? dinners[dateKey] : null;
+      const cook = (rec && rec.cook) || document.getElementById('cookSelect')?.value || 'Open';
+      const meal = (rec && rec.meal) || document.getElementById('mealInput')?.value || '';
+      const status = (rec && rec.status) || document.getElementById('statusSelect')?.value || 'Planned';
+
+      // Only overwrite if we have real data or the app is already synced
+      const synced = /synced/i.test(document.body.textContent || '');
+      if (!rec && !meal && !synced) return;
+
+      const mealText = meal.trim() || 'No meal planned yet';
+      const metaText = `${cook || 'Open'} • ${status} • ${dateKey}`;
+      const mealEl = box.querySelector('.fh-summary-meal');
+      const metaEl = box.querySelector('.fh-summary-meta');
+
+      if (mealEl && metaEl) {
+        mealEl.textContent = mealText;
+        metaEl.textContent = metaText;
+      } else {
+        box.innerHTML = `<div class="fh-summary-meal" style="font-weight:700;font-size:1.1rem;margin-bottom:4px;">${mealText}</div><div class="fh-summary-meta" style="font-size:0.88rem;opacity:0.8;">${metaText}</div>`;
+      }
+    };
+
+    const start = () => {
+      syncTonightBox();
+      window.addEventListener('fh:dinner-state-updated', syncTonightBox);
+      // Poll briefly during startup until "Loading..." clears
+      let tries = 0;
+      const timer = setInterval(() => {
+        syncTonightBox();
+        const box = document.getElementById('fhTonightSummary');
+        if (++tries > 20 || (box && !/loading/i.test(box.textContent || ''))) {
+          clearInterval(timer);
+        }
+      }, 300);
+    };
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+  })();
+</script>
 </body>
 </html>
