@@ -1805,31 +1805,42 @@
   })();
 </script>
 <script id="fhTonightHydrateFix">
+  // fhTonightHydrateFixV2
   (function() {
-    const syncTonightBox = () => {
+    const syncTonightBox = (overrideDate) => {
       const box = document.getElementById('fhTonightSummary');
       if (!box) return;
+
       const labelMatch = (document.getElementById('selectedDateLabel')?.textContent || '').match(/\b(\d{4}-\d{2}-\d{2})\b/);
-      const dateKey = (typeof selectedDate === 'string' && selectedDate)
+      const dateKey = (typeof overrideDate === 'string' && overrideDate)
+        || (typeof selectedDate === 'string' && selectedDate)
         || (labelMatch ? labelMatch[1] : new Date().toISOString().slice(0, 10));
 
-      const rec = (typeof dinners === 'object' && dinners && dinners[dateKey]) ? dinners[dateKey] : null;
-      const cook = (rec && rec.cook) || document.getElementById('cookSelect')?.value || 'Open';
-      const meal = (rec && rec.meal) || document.getElementById('mealInput')?.value || '';
-      const status = (rec && rec.status) || document.getElementById('statusSelect')?.value || 'Planned';
-
-      // Only overwrite if we have real data or the app is already synced
+      const hasDinnersObj = (typeof dinners === 'object' && dinners !== null);
       const synced = /synced/i.test(document.body.textContent || '');
-      if (!rec && !meal && !synced) return;
+      if (!hasDinnersObj && !synced) return;
 
-      const mealText = meal.trim() || 'No meal planned yet';
-      const metaText = `${cook || 'Open'} • ${status} • ${dateKey}`;
-      const mealEl = box.querySelector('.fh-summary-meal');
-      const metaEl = box.querySelector('.fh-summary-meta');
+      const rec = hasDinnersObj ? (dinners[dateKey] || null) : null;
+      const cook = (rec && rec.cook) ? rec.cook : 'Open';
+      const meal = (rec && typeof rec.meal === 'string') ? rec.meal.trim() : '';
+      const status = (rec && rec.status) ? rec.status : 'Planned';
 
-      if (mealEl && metaEl) {
-        mealEl.textContent = mealText;
-        metaEl.textContent = metaText;
+      // Keep hidden form inputs in sync with the active day so nothing goes stale
+      const cookEl = document.getElementById('cookSelect');
+      const mealEl = document.getElementById('mealInput');
+      const statusEl = document.getElementById('statusSelect');
+      if (cookEl) cookEl.value = cook === 'Open' ? '' : cook;
+      if (mealEl) { mealEl.value = meal; mealEl.dataset.dirty = '0'; }
+      if (statusEl) statusEl.value = status;
+
+      const mealText = meal || 'No meal planned yet';
+      const metaText = `${cook} • ${status} • ${dateKey}`;
+      const mealElBox = box.querySelector('.fh-summary-meal');
+      const metaElBox = box.querySelector('.fh-summary-meta');
+
+      if (mealElBox && metaElBox) {
+        mealElBox.textContent = mealText;
+        metaElBox.textContent = metaText;
       } else {
         box.innerHTML = `<div class="fh-summary-meal" style="font-weight:700;font-size:1.1rem;margin-bottom:4px;">${mealText}</div><div class="fh-summary-meta" style="font-size:0.88rem;opacity:0.8;">${metaText}</div>`;
       }
@@ -1837,8 +1848,14 @@
 
     const start = () => {
       syncTonightBox();
-      window.addEventListener('fh:dinner-state-updated', syncTonightBox);
-      // Poll briefly during startup until "Loading..." clears
+      window.addEventListener('fh:dinner-state-updated', (e) => {
+        syncTonightBox(e?.detail?.date);
+      });
+      document.addEventListener('click', (e) => {
+        if (e.target.closest('#fhPrevDayBtn, #fhNextDayBtn, #todayBtn, .cal-grid .day')) {
+          setTimeout(() => syncTonightBox(), 40);
+        }
+      });
       let tries = 0;
       const timer = setInterval(() => {
         syncTonightBox();
