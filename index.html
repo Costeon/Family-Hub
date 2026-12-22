@@ -2787,9 +2787,25 @@
       else restoreMobile();
     };
 
+    // fhDesktopMonthDefaultV1
+    let didAutoMonth = false;
+    const ensureDesktopMonthView = () => {
+      if (didAutoMonth || !mq.matches) return;
+      const calCard = getCards().calendar;
+      if (!calCard) return;
+      const toggleBtn = Array.from(calCard.querySelectorAll('button')).find(b => /^month$/i.test((b.textContent || '').trim()));
+      if (toggleBtn) {
+        didAutoMonth = true;
+        toggleBtn.click();
+      }
+    };
+
     const init = () => {
       // Wait briefly so Pet Center and Family Recipes cards are mounted first
-      setTimeout(syncLayout, 150);
+      setTimeout(() => {
+        syncLayout();
+        ensureDesktopMonthView();
+      }, 180);
       mq.addEventListener('change', syncLayout);
     };
 
