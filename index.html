@@ -1283,6 +1283,7 @@
     -webkit-touch-callout: none !important;
   }
   .fh-need-enhanced {
+    touch-action: manipulation;
     display: flex !important;
     align-items: center !important;
     gap: 10px !important;
@@ -1492,7 +1493,7 @@
             clearTimeout(pressTimer);
             pressTimer = setTimeout(() => {
               openDeletePopup(rawText || 'this item', delBtn);
-            }, 500);
+            }, 320);
           };
           const cancelPress = () => clearTimeout(pressTimer);
           row.addEventListener('touchstart', startPress, { passive: true });
@@ -1617,6 +1618,7 @@
 
   /* Running Low/Need rows & checkbox */
   .fh-need-enhanced {
+    touch-action: manipulation;
     background: #FDFBF8 !important;
     border: 1px solid var(--border) !important;
     border-radius: 10px !important;
