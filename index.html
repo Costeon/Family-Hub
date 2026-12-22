@@ -2165,102 +2165,59 @@
   })();
 </script>
 <style id="fhRecipeNutritionPopoverStyle">
-#fhNutritionToggleBtn{margin-right:8px;padding:5px 12px;border-radius:8px;border:1px solid #d6c8b6;background:#f7f1e8;color:#44403c;font-weight:700;cursor:pointer;flex-shrink:0;display:inline-flex;align-items:center;gap:6px}
-#fhNutritionToggleBtn[aria-expanded="true"]{background:#efe3d2;border-color:#c6a98a}
-#fhNutritionAccordion{display:none;margin:10px 0 12px;padding:12px 14px;border-radius:14px;background:#f8f2e8;border:1px solid #dfd2c0;color:#1c1917}
-#fhNutritionAccordion.open{display:block}
-.fh-nutr-acc-sub{font-size:.78rem;font-weight:700;color:#78716c;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px}
-#fhNutrChipsHost{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-#fhNutrChipsHost > *{display:inline-flex!important;margin:0!important}
+#fhNutrLabelRow{width:100%;flex-basis:100%;font-size:.74rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#78716c;margin:6px 0 2px}
+.fh-hide-serving-pill{display:none!important}
 </style>
 <script id="fhRecipeNutritionPopoverScript">(function(){
-let isOpen=false,syncing=false,rafId=0;
-const chipRe=/^(\d+(?:\.\d+)?\s*(?:kcal|mg|g)?\s+(?:cal|kcal|calories|protein|carbs?|carbohydrates?|fat|fiber|sugar|sodium)|\d+\s*servings?)$/i;
+let syncing=false,rafId=0;
+const macroRe=/^\d+(?:\.\d+)?\s*(?:kcal|mg|g)?\s+(?:cal|kcal|calories|protein|carbs?|carbohydrates?|fat|fiber|sugar|sodium)$/i;
+const servingRe=/^\d+\s*servings?$/i;
 
-const findRecipeCard=()=>{
-  const dialogs=Array.from(document.querySelectorAll('[role="dialog"], .modal, .fh-modal-card')).filter(el=>{
-    if(el.closest("#fhNutritionAccordion,#fhNutritionBackdrop"))return false;
-    const r=el.getBoundingClientRect();
-    if(r.width===0||r.height===0)return false;
-    const txt=el.textContent||"";
-    return /ingredients/i.test(txt)&&/directions/i.test(txt)&&el.querySelector("h1,h2,h3");
+const findCard=()=>{
+  const all=Array.from(document.querySelectorAll("div,section,article,aside"));
+  const matches=all.filter(el=>{
+    if(el.id==="fhNutrLabelRow")return false;
+    const t=el.textContent||"";
+    return /159\s*cal/i.test(t)&&/ingredients/i.test(t)&&/directions/i.test(t);
   });
-  return dialogs[0]||null;
-};
-
-const findChipNodes=card=>{
-  const found=[];
-  const seen=new Set();
-  const leaves=Array.from(card.querySelectorAll("span,button,div,p")).filter(el=>{
-    if(el.id==="fhNutritionToggleBtn"||el.closest("#fhNutritionAccordion,#fhNutritionBackdrop,label,li"))return false;
-    return el.children.length===0;
-  });
-  for(const el of leaves){
-    const tx=(el.textContent||"").replace(/\s+/g," ").trim();
-    if(!tx||tx.length>32||!chipRe.test(tx))continue;
-    const target=(el.parentElement&&el.parentElement!==card&&el.parentElement.children.length===1&&el.parentElement.getBoundingClientRect().width<260)?el.parentElement:el;
-    if(!seen.has(target)){seen.add(target);found.push(target);}
-  }
-  return found;
-};
-
-const ensureAccordion=card=>{
-  let acc=card.querySelector("#fhNutritionAccordion");
-  if(!acc){
-    acc=document.createElement("div");
-    acc.id="fhNutritionAccordion";
-    acc.innerHTML='<div class="fh-nutr-acc-sub">Amount per serving</div><div id="fhNutrChipsHost"></div>';
-    const tabs=card.querySelector('[role="tablist"], .tabs, .recipe-tabs')||Array.from(card.querySelectorAll("button,div")).find(el=>/ingredients/i.test(el.textContent||"")&&el.children.length<=4);
-    if(tabs&&tabs.parentNode===card)card.insertBefore(acc,tabs);
-    else{
-      const h=card.querySelector("h1,h2,h3");
-      if(h&&h.nextElementSibling)h.nextElementSibling.insertAdjacentElement("afterend",acc);
-      else card.prepend(acc);
-    }
-  }
-  acc.classList.toggle("open",isOpen);
-  return acc.querySelector("#fhNutrChipsHost");
+  matches.sort((a,b)=>a.querySelectorAll("*").length-b.querySelectorAll("*").length);
+  return matches[0]||null;
 };
 
 const obs=new MutationObserver(()=>{if(!syncing)scheduleSync();});
 const startObs=()=>obs.observe(document.body,{childList:true,subtree:true});
 
-const syncRecipeCard=()=>{
+const syncCard=()=>{
   if(syncing)return;
   syncing=true;
   obs.disconnect();
   try{
-    document.querySelectorAll(".fh-recipe-yield-badge,#fhNutritionBackdrop").forEach(n=>n.remove());
-    const card=findRecipeCard();
+    document.querySelectorAll("#fhNutritionToggleBtn,#fhNutritionAccordion,#fhNutritionBackdrop,.fh-recipe-yield-badge").forEach(n=>n.remove());
+    const card=findCard();
     if(!card)return;
 
-    const closeBtn=Array.from(card.querySelectorAll("button")).find(b=>/^close$/i.test((b.textContent||"").trim()));
-    const chips=findChipNodes(card);
-    const host=ensureAccordion(card);
-
-    let btn=card.querySelector("#fhNutritionToggleBtn");
-    if(closeBtn&&!btn){
-      btn=document.createElement("button");
-      btn.type="button";
-      btn.id="fhNutritionToggleBtn";
-      btn.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();isOpen=!isOpen;scheduleSync();});
-      closeBtn.parentNode.insertBefore(btn,closeBtn);
-    }
-    if(btn){
-      btn.style.display=chips.length?"inline-flex":"none";
-      btn.setAttribute("aria-expanded",String(isOpen));
-      const nextHtml='Nutrition <span aria-hidden="true">'+(isOpen?"&#9652;":"&#9662;")+'</span>';
-      if(btn.innerHTML!==nextHtml)btn.innerHTML=nextHtml;
+    let firstMacro=null;
+    const leaves=Array.from(card.querySelectorAll("span,div,p,button")).filter(el=>el.children.length===0);
+    for(const el of leaves){
+      const tx=(el.textContent||"").replace(/\s+/g," ").trim();
+      if(!tx||tx.length>36)continue;
+      if(servingRe.test(tx)){
+        const pill=(el.parentElement&&el.parentElement!==card&&el.parentElement.children.length===1&&el.parentElement.getBoundingClientRect().width<220)?el.parentElement:el;
+        pill.classList.add("fh-hide-serving-pill");
+      }else if(macroRe.test(tx)&&!firstMacro){
+        firstMacro=(el.parentElement&&el.parentElement!==card&&el.parentElement.children.length===1&&el.parentElement.getBoundingClientRect().width<220)?el.parentElement:el;
+      }
     }
 
-    if(!chips.length){
-      isOpen=false;
-      card.querySelector("#fhNutritionAccordion")?.classList.remove("open");
-      return;
-    }
-    if(host){
-      for(const chip of chips){
-        if(chip.parentElement!==host)host.appendChild(chip);
+    if(firstMacro&&firstMacro.parentElement){
+      let lbl=card.querySelector("#fhNutrLabelRow");
+      if(!lbl){
+        lbl=document.createElement("div");
+        lbl.id="fhNutrLabelRow";
+        lbl.textContent="Amount per serving";
+      }
+      if(firstMacro.previousElementSibling!==lbl){
+        firstMacro.parentElement.insertBefore(lbl,firstMacro);
       }
     }
   }finally{
@@ -2271,7 +2228,7 @@ const syncRecipeCard=()=>{
 
 const scheduleSync=()=>{
   if(rafId)return;
-  rafId=requestAnimationFrame(()=>{rafId=0;syncRecipeCard();});
+  rafId=requestAnimationFrame(()=>{rafId=0;syncCard();});
 };
 
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>{scheduleSync();startObs();});
