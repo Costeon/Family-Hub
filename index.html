@@ -2682,20 +2682,7 @@
       originalSlots.set(el, { parent: el.parentNode, next: el.nextSibling });
     };
 
-    const restoreMobile = () => {
-      const board = document.getElementById('fhDesktopBoard');
-      if (!board) return;
-      originalSlots.forEach((slot, el) => {
-        if (slot.parent) {
-          if (slot.next && slot.next.parentNode === slot.parent) {
-            slot.parent.insertBefore(el, slot.next);
-          } else {
-            slot.parent.appendChild(el);
-          }
-        }
-      });
-      board.remove();
-    };
+    const applyMobileOrder = () => { const c = getCards(); const order = [c.calendar, c.tonight, c.notice, c.groceries, c.pets, c.recipes].filter(Boolean); if (order.length < 2) return; for (let i = 1; i < order.length; i++) { if (order[i - 1].nextElementSibling !== order[i]) order[i - 1].after(order[i]); } }; const restoreMobile = () => { const board = document.getElementById("fhDesktopBoard"); if (board) { originalSlots.forEach((slot, el) => { if (slot.parent) { if (slot.next && slot.next.parentNode === slot.parent) slot.parent.insertBefore(el, slot.next); else slot.parent.appendChild(el); } }); board.remove(); } applyMobileOrder(); };
 
     const applyDesktop = () => {
       const cards = getCards();
@@ -2743,7 +2730,7 @@
       setTimeout(() => {
         syncLayout();
         ensureDesktopMonthView();
-      }, 180);
+      }, 180); setTimeout(syncLayout, 550);
       mq.addEventListener('change', syncLayout);
     };
 
