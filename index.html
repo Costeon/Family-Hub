@@ -2682,5 +2682,107 @@
     else init();
   })();
 </script>
+<style id="fhDesktopLayoutStyle">
+  @media (min-width: 960px) {
+    #fhDesktopBoard {
+      display: grid;
+      grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .fh-desktop-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+    #fhDesktopBoard > .fh-desktop-col > .card,
+    #fhDesktopBoard > .fh-desktop-col > section {
+      margin: 0 !important;
+      width: 100%;
+      box-sizing: border-box;
+    }
+  }
+</style>
+<script id="fhDesktopLayoutScript">
+  // fhDesktopLayoutV1
+  (function() {
+    const mq = window.matchMedia('(min-width: 960px)');
+    const originalSlots = new Map();
+
+    const findCardByHeading = (regex) => {
+      const h = Array.from(document.querySelectorAll('h2')).find(el => regex.test(el.textContent || ''));
+      return h ? h.closest('section, .card') : null;
+    };
+
+    const getCards = () => ({
+      calendar: document.querySelector('section[data-tab="calendar"]') || findCardByHeading(/dinner calendar/i),
+      recipes: document.getElementById('fhRecipesCard'),
+      notice: findCardByHeading(/notice board/i),
+      tonight: document.querySelector('section[data-tab="tonight"]') || findCardByHeading(/tonight'?s dinner/i),
+      pets: document.getElementById('fhPetCenterCard'),
+      groceries: findCardByHeading(/running low|grocer/i)
+    });
+
+    const rememberOriginal = (el) => {
+      if (!el || originalSlots.has(el)) return;
+      originalSlots.set(el, { parent: el.parentNode, next: el.nextSibling });
+    };
+
+    const restoreMobile = () => {
+      const board = document.getElementById('fhDesktopBoard');
+      if (!board) return;
+      originalSlots.forEach((slot, el) => {
+        if (slot.parent) {
+          if (slot.next && slot.next.parentNode === slot.parent) {
+            slot.parent.insertBefore(el, slot.next);
+          } else {
+            slot.parent.appendChild(el);
+          }
+        }
+      });
+      board.remove();
+    };
+
+    const applyDesktop = () => {
+      const cards = getCards();
+      const leftOrder = [cards.calendar, cards.recipes, cards.notice].filter(Boolean);
+      const rightOrder = [cards.tonight, cards.pets, cards.groceries].filter(Boolean);
+      if (!leftOrder.length || !rightOrder.length) return;
+
+      [...leftOrder, ...rightOrder].forEach(rememberOriginal);
+
+      let board = document.getElementById('fhDesktopBoard');
+      if (!board) {
+        const host = document.querySelector('main') || cards.calendar?.parentNode?.parentNode || document.body;
+        board = document.createElement('div');
+        board.id = 'fhDesktopBoard';
+        board.innerHTML = '<div class="fh-desktop-col" id="fhColLeft"></div><div class="fh-desktop-col" id="fhColRight"></div>';
+        host.insertBefore(board, host.firstChild);
+      }
+
+      const colLeft = document.getElementById('fhColLeft');
+      const colRight = document.getElementById('fhColRight');
+      leftOrder.forEach(el => colLeft.appendChild(el));
+      rightOrder.forEach(el => colRight.appendChild(el));
+    };
+
+    const syncLayout = () => {
+      if (mq.matches) applyDesktop();
+      else restoreMobile();
+    };
+
+    const init = () => {
+      // Wait briefly so Pet Center and Family Recipes cards are mounted first
+      setTimeout(syncLayout, 150);
+      mq.addEventListener('change', syncLayout);
+    };
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+  })();
+</script>
 </body>
 </html>
