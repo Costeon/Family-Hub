@@ -1133,12 +1133,15 @@
       setTimeout(() => document.getElementById('fhModalMeal')?.focus(), 40);
     };
 
+    // fhModalDateFixV1
     document.addEventListener('click', (e) => {
       const dayBtn = e.target.closest('.cal-grid button.day');
       if (!dayBtn) return;
-      const dateKey = dayBtn.dataset.date || (typeof selectedDate === 'string' ? selectedDate : '');
-      setTimeout(() => openForDate(dateKey), 30);
-    }, true);
+      setTimeout(() => {
+        const dateKey = dayBtn.dataset.date || (typeof selectedDate === 'string' ? selectedDate : '');
+        openForDate(dateKey);
+      }, 40);
+    });
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ensureModal);
     else ensureModal();
