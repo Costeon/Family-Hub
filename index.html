@@ -1276,5 +1276,238 @@
     else init();
   })();
 </script>
+<style id="fhNeedsCleanStyle">
+  /* Clean up existing Running Low / Need rows */
+  section[data-tab="needs"] .list-item,
+  section[data-tab="needs"] .item,
+  section[data-tab="needs"] .row-item {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    cursor: pointer;
+    position: relative;
+  }
+  .fh-need-check {
+    width: 20px;
+    height: 20px;
+    accent-color: #38bdf8;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .fh-need-checked {
+    opacity: 0.55;
+    text-decoration: line-through;
+  }
+  .fh-need-trash {
+    display: none;
+    margin-left: auto;
+    background: transparent;
+    border: 1px solid rgba(248, 113, 113, 0.35);
+    color: #fca5a5;
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 0.9rem;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .fh-need-trash:hover {
+    background: rgba(239, 68, 68, 0.18);
+  }
+  /* Show trash icon on desktop/mouse devices */
+  @media (hover: hover) and (pointer: fine) {
+    .fh-need-trash { display: inline-flex; align-items: center; justify-content: center; }
+  }
+  /* Hide legacy Done / Del buttons once enhanced */
+  section[data-tab="needs"] .fh-need-enhanced button.fh-legacy-hidden {
+    display: none !important;
+  }
+  /* Long-press delete popup */
+  #fhNeedDeleteOverlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 10050;
+    background: rgba(2, 6, 23, 0.72);
+    backdrop-filter: blur(3px);
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  #fhNeedDeleteOverlay.open { display: flex; }
+  #fhNeedDeleteCard {
+    width: 100%;
+    max-width: 320px;
+    background: #0f172a;
+    border: 1px solid rgba(248, 113, 113, 0.4);
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    text-align: center;
+  }
+  #fhNeedDeleteLabel {
+    color: #f8fafc;
+    font-size: 0.98rem;
+    font-weight: 600;
+    margin-bottom: 14px;
+    word-break: break-word;
+  }
+  .fh-need-del-actions {
+    display: flex;
+    gap: 10px;
+  }
+  .fh-need-del-actions button {
+    flex: 1;
+    padding: 9px 12px;
+    border-radius: 9px;
+    font-size: 0.92rem;
+    cursor: pointer;
+  }
+  #fhNeedConfirmDeleteBtn {
+    background: rgba(239, 68, 68, 0.9);
+    border: 1px solid rgba(248, 113, 113, 0.8);
+    color: #fff;
+    font-weight: 600;
+  }
+  #fhNeedCancelDeleteBtn {
+    background: rgba(30, 41, 59, 0.8);
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    color: #e2e8f0;
+  }
+</style>
+<script id="fhNeedsCleanScript">
+  (function() {
+    let pendingDelBtn = null;
+    let pressTimer = null;
+
+    const ensureDeleteModal = () => {
+      let overlay = document.getElementById('fhNeedDeleteOverlay');
+      if (overlay) return overlay;
+      overlay = document.createElement('div');
+      overlay.id = 'fhNeedDeleteOverlay';
+      overlay.innerHTML = `
+        <div id="fhNeedDeleteCard" role="dialog" aria-modal="true">
+          <div id="fhNeedDeleteLabel">Delete item?</div>
+          <div class="fh-need-del-actions">
+            <button type="button" id="fhNeedCancelDeleteBtn">Cancel</button>
+            <button type="button" id="fhNeedConfirmDeleteBtn">Delete</button>
+          </div>
+        </div>`;
+      document.body.appendChild(overlay);
+
+      const close = () => { overlay.classList.remove('open'); pendingDelBtn = null; };
+      overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+      document.getElementById('fhNeedCancelDeleteBtn').addEventListener('click', close);
+      document.getElementById('fhNeedConfirmDeleteBtn').addEventListener('click', () => {
+        if (pendingDelBtn) pendingDelBtn.click();
+        close();
+      });
+      return overlay;
+    };
+
+    const openDeletePopup = (itemText, realDelBtn) => {
+      const overlay = ensureDeleteModal();
+      pendingDelBtn = realDelBtn;
+      document.getElementById('fhNeedDeleteLabel').textContent = `Delete "${itemText}"?`;
+      overlay.classList.add('open');
+    };
+
+    const enhanceNeeds = () => {
+      const section = document.querySelector('section[data-tab="needs"]');
+      if (!section) return;
+      const rows = section.querySelectorAll('.list-item, .item, .row-item, #needsList > div, #needsList > li');
+      rows.forEach((row) => {
+        if (row.dataset.fhNeedBound === '1') return;
+        const buttons = [...row.querySelectorAll('button')];
+        const doneBtn = buttons.find(b => /^done$/i.test((b.textContent || '').trim()));
+        const delBtn = buttons.find(b => /^del(ete)?$/i.test((b.textContent || '').trim()));
+        if (!doneBtn && !delBtn) return;
+
+        row.dataset.fhNeedBound = '1';
+        row.classList.add('fh-need-enhanced');
+        if (doneBtn) doneBtn.classList.add('fh-legacy-hidden');
+        if (delBtn) delBtn.classList.add('fh-legacy-hidden');
+
+        // Build checkbox
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.className = 'fh-need-check';
+        cb.setAttribute('aria-label', 'Mark item added/bought');
+
+        // Find item text node/span
+        const labelEl = row.querySelector('span, .title, .name, strong') || row;
+        const rawText = (labelEl.textContent || '').replace(/\b(Done|Del|Delete)\b/gi, '').trim();
+        const isChecked = row.classList.contains('done') || /line-through/i.test(getComputedStyle(labelEl).textDecoration || '');
+        cb.checked = isChecked;
+        if (isChecked) labelEl.classList.add('fh-need-checked');
+
+        row.insertBefore(cb, row.firstChild);
+
+        const toggleItem = () => {
+          if (doneBtn) {
+            doneBtn.click();
+          } else {
+            cb.checked = !cb.checked;
+          }
+          labelEl.classList.toggle('fh-need-checked', cb.checked);
+        };
+
+        cb.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (doneBtn) doneBtn.click();
+          labelEl.classList.toggle('fh-need-checked', cb.checked);
+        });
+
+        row.addEventListener('click', (e) => {
+          if (e.target.closest('button, input')) return;
+          toggleItem();
+        });
+
+        // Desktop trash icon
+        if (delBtn) {
+          const trash = document.createElement('button');
+          trash.type = 'button';
+          trash.className = 'fh-need-trash';
+          trash.title = 'Delete item';
+          trash.setAttribute('aria-label', 'Delete item');
+          trash.innerHTML = '&#128465;';
+          trash.addEventListener('click', (e) => {
+            e.stopPropagation();
+            delBtn.click();
+          });
+          row.appendChild(trash);
+
+          // Mobile long-press -> Delete popup
+          const startPress = () => {
+            clearTimeout(pressTimer);
+            pressTimer = setTimeout(() => openDeletePopup(rawText || 'this item', delBtn), 500);
+          };
+          const cancelPress = () => clearTimeout(pressTimer);
+          row.addEventListener('touchstart', startPress, { passive: true });
+          row.addEventListener('touchend', cancelPress, { passive: true });
+          row.addEventListener('touchmove', cancelPress, { passive: true });
+          row.addEventListener('touchcancel', cancelPress, { passive: true });
+          row.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            openDeletePopup(rawText || 'this item', delBtn);
+          });
+        }
+      });
+    };
+
+    const start = () => {
+      ensureDeleteModal();
+      enhanceNeeds();
+      const target = document.querySelector('section[data-tab="needs"]') || document.body;
+      new MutationObserver(enhanceNeeds).observe(target, { childList: true, subtree: true });
+    };
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+  })();
+</script>
 </body>
 </html>
