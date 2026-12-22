@@ -233,7 +233,7 @@
           const rec = dinners[key] || {};
           const btn = document.createElement('button');
           btn.type = 'button'; btn.className = 'day' + (key === selectedDate ? ' selected' : '');
-          btn.innerHTML = `<strong>${d.toLocaleDateString(undefined,{weekday:'short',month:'numeric',day:'numeric'})}</strong><div class="muted">${rec.cook||'Open'}</div><div>${rec.meal||''}</div>`;
+          btn.innerHTML = `<strong>${d.toLocaleDateString(undefined,{weekday:'short',month:'numeric',day:'numeric'})}</strong><div class="muted">${rec.cook||'Open'}</div>`;
           btn.onclick = () => { selectedDate = key; renderAll(); };
           grid.appendChild(btn);
         }
@@ -250,7 +250,7 @@
           const btn = document.createElement('button');
           btn.type = 'button'; btn.className = 'day' + (key === selectedDate ? ' selected' : '');
           btn.style.minHeight = '68px';
-          btn.innerHTML = `<strong>${day}</strong><div class="muted">${rec.cook||'Open'}</div><div style="font-size:0.78rem">${rec.meal||''}</div>`;
+          btn.innerHTML = `<strong>${day}</strong><div class="muted">${rec.cook||'Open'}</div>`;
           btn.onclick = () => { selectedDate = key; renderAll(); };
           grid.appendChild(btn);
         }
@@ -567,7 +567,7 @@
             <div class="fh-summary-meal" id="fhSummaryMeal">Loading...</div>
             <div class="fh-summary-meta" id="fhSummaryMeta"></div>
           </div>
-          <button type="button" id="fhEditTodayBtn">Edit</button>`;
+          
         const header = dinnerCard.querySelector('h2, h3');
         if (header && header.parentElement === dinnerCard) header.insertAdjacentElement('afterend', summary);
         else dinnerCard.prepend(summary);
@@ -601,7 +601,7 @@
       };
       const closeModal = () => modalOverlay.classList.remove('open');
 
-      document.getElementById('fhEditTodayBtn')?.addEventListener('click', openModal);
+      
       closeBtn?.addEventListener('click', closeModal);
       modalOverlay.addEventListener('click', (e) => {
         if (e.target === modalOverlay) closeModal();
@@ -709,7 +709,7 @@
 
     const wireCopyBtn = () => {
       const summary = document.getElementById('fhTonightSummary');
-      const editBtn = document.getElementById('fhEditTodayBtn');
+      
       if (!summary || !editBtn || document.getElementById('fhCopyDinnerBtn')) return;
 
       const actions = document.createElement('div');
