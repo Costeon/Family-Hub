@@ -529,11 +529,9 @@
         metaEl.textContent = [rec?.cook || document.getElementById('cookSelect')?.value || 'Open', rec?.status || document.getElementById('statusSelect')?.value || '', selDate].filter(Boolean).join(' \u2022 ');
         dinnerTitle.textContent = selDate ? 'Edit Dinner \u2014 ' + selDate : 'Edit Dinner';
       };
-      const openDinnerModal = () => { syncSummary(); dinnermodalOpenedAt = Date.now();
-      overlay.classList.add('open'); };
+      const openDinnerModal = () => { syncSummary(); window.dinnermodalOpenedAt = Date.now(); dinnerOverlay.classList.add('open'); };
       const closeDinnerModal = () => dinnerOverlay.classList.remove('open');
-      const openToolsModal = () => toolsmodalOpenedAt = Date.now();
-      overlay.classList.add('open');
+      const openToolsModal = () => { window.toolsmodalOpenedAt = Date.now(); toolsOverlay.classList.add('open'); };
       const closeToolsModal = () => toolsOverlay.classList.remove('open');
       document.getElementById('fhDinnerModalClose')?.addEventListener('click', closeDinnerModal);
       dinnerOverlay.addEventListener('click', (e) => { if (e.target === dinnerOverlay) closeDinnerModal(); });
