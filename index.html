@@ -1277,7 +1277,8 @@
   })();
 </script>
 <style id="fhNeedsCleanStyle">
-  .fh-need-enhanced {
+    .fh-need-enhanced, .fh-need-enhanced * { user-select: none !important; -webkit-user-select: none !important; -webkit-touch-callout: none !important; }
+.fh-need-enhanced {
     display: flex !important;
     align-items: center !important;
     gap: 10px !important;
@@ -1484,16 +1485,17 @@
 
           const startPress = () => {
             clearTimeout(pressTimer);
-            pressTimer = setTimeout(() => openDeletePopup(rawText || 'this item', delBtn), 500);
+            pressTimer = setTimeout(() => window.getSelection?.()?.removeAllRanges?.(); openDeletePopup(rawText || 'this item', delBtn), 500);
           };
           const cancelPress = () => clearTimeout(pressTimer);
           row.addEventListener('touchstart', startPress, { passive: true });
           row.addEventListener('touchend', cancelPress, { passive: true });
           row.addEventListener('touchmove', cancelPress, { passive: true });
           row.addEventListener('touchcancel', cancelPress, { passive: true });
+          row.addEventListener('selectstart', (e) => e.preventDefault());
           row.addEventListener('contextmenu', (e) => {
             e.preventDefault();
-            openDeletePopup(rawText || 'this item', delBtn);
+            window.getSelection?.()?.removeAllRanges?.(); openDeletePopup(rawText || 'this item', delBtn);
           });
         }
       });
@@ -1510,5 +1512,153 @@
     else start();
   })();
 </script>
+<style id="fhWarmKitchenTheme">
+  :root {
+    --bg: #FAF6F0;
+    --card: #FFFFFF;
+    --text: #2B2623;
+    --muted: #6E655E;
+    --border: #E6DDD3;
+    --accent: #E07A5F;
+    --accent-hover: #CC674C;
+    --sage: #5F8D78;
+    --sage-soft: #ECF4F0;
+    --terracotta-soft: #FDF0EC;
+  }
+
+  html, body {
+    background: var(--bg) !important;
+    color: var(--text) !important;
+  }
+
+  /* Header & top bar */
+  header, .topbar, .app-header {
+    background: rgba(250, 246, 240, 0.92) !important;
+    border-color: var(--border) !important;
+    color: var(--text) !important;
+  }
+
+  /* Main cards */
+  section, .card {
+    background: var(--card) !important;
+    border: 1px solid var(--border) !important;
+    color: var(--text) !important;
+    box-shadow: 0 4px 16px rgba(43, 38, 35, 0.05) !important;
+  }
+
+  h1, h2, h3, strong { color: var(--text) !important; }
+  .muted, small, label, #selectedDateLabel { color: var(--muted) !important; }
+
+  /* Inputs & selects */
+  input, select, textarea {
+    background: #FDFBF8 !important;
+    color: var(--text) !important;
+    border: 1px solid #DDD2C6 !important;
+  }
+  input::placeholder, textarea::placeholder { color: #9C9187 !important; }
+
+  /* Buttons */
+  button {
+    background: #F6EFE7 !important;
+    color: var(--text) !important;
+    border: 1px solid #DDD2C6 !important;
+  }
+  button.primary, #fhModalSaveBtn {
+    background: var(--accent) !important;
+    border-color: var(--accent) !important;
+    color: #FFFFFF !important;
+    font-weight: 600 !important;
+  }
+  button.primary:hover, #fhModalSaveBtn:hover {
+    background: var(--accent-hover) !important;
+  }
+
+  /* Calendar tiles */
+  .cal-grid .day {
+    background: #FDFBF8 !important;
+    border: 1px solid var(--border) !important;
+    color: var(--text) !important;
+  }
+  .cal-grid .day.selected,
+  .cal-grid .day.active {
+    background: var(--terracotta-soft) !important;
+    border: 2px solid var(--accent) !important;
+  }
+
+  /* Tonight's Dinner summary box */
+  #fhTonightSummary {
+    background: #FAF5EE !important;
+    border: 1px solid #E8D5C8 !important;
+  }
+  #fhTonightSummary .fh-summary-meal { color: var(--text) !important; }
+  #fhTonightSummary .fh-summary-meta { color: var(--muted) !important; }
+
+  /* Who's home pills */
+  #headcountBar button {
+    background: #F6EFE7 !important;
+    border: 1px solid #DDD2C6 !important;
+    color: var(--muted) !important;
+  }
+  #headcountBar button.home,
+  #headcountBar button.active,
+  #headcountBar button[data-status="Home"] {
+    background: var(--sage-soft) !important;
+    border-color: var(--sage) !important;
+    color: #2E5242 !important;
+    font-weight: 600 !important;
+  }
+
+  /* Running Low/Need rows & checkbox */
+  .fh-need-enhanced {
+    background: #FDFBF8 !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 10px !important;
+  }
+  .fh-need-check { accent-color: var(--sage) !important; }
+  .fh-need-trash {
+    background: #FFF5F5 !important;
+    border-color: #F2B8B5 !important;
+    color: #C53030 !important;
+  }
+
+  /* Bottom navigation bar */
+  nav, .bottom-nav, footer {
+    background: #FFFFFF !important;
+    border-top: 1px solid var(--border) !important;
+  }
+  nav button, .bottom-nav button {
+    background: transparent !important;
+    border: none !important;
+    color: var(--muted) !important;
+  }
+  nav button.active, .bottom-nav button.active {
+    color: var(--accent) !important;
+    font-weight: 600 !important;
+  }
+
+  /* Modals (Edit Dinner, Tools, Delete Confirm) */
+  #fhDinnerModalOverlay, #fhToolsModalOverlay, #fhDayEditorBackdrop, #fhNeedDeleteOverlay {
+    background: rgba(43, 38, 35, 0.45) !important;
+  }
+  .fh-modal-card, #fhDayEditorCard, #fhNeedDeleteCard {
+    background: #FFFFFF !important;
+    border: 1px solid var(--border) !important;
+    color: var(--text) !important;
+    box-shadow: 0 20px 50px rgba(43, 38, 35, 0.22) !important;
+  }
+  .fh-modal-head h3, #fhDayEditorHead h3, #fhNeedDeleteLabel {
+    color: var(--text) !important;
+  }
+  #fhNeedCancelDeleteBtn, .fh-modal-close, #fhDayEditorClose {
+    background: #F6EFE7 !important;
+    border: 1px solid #DDD2C6 !important;
+    color: var(--text) !important;
+  }
+  #fhNeedConfirmDeleteBtn {
+    background: #D94F4F !important;
+    border-color: #D94F4F !important;
+    color: #FFFFFF !important;
+  }
+</style>
 </body>
 </html>
