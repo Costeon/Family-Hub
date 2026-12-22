@@ -2230,5 +2230,457 @@
     else init();
   })();
 </script>
+<style id="fhRecipesStyle">
+  #fhRecipesCard {
+    background: #FFFFFF;
+    border: 1px solid #E6DDD3;
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 16px;
+    box-shadow: 0 2px 10px rgba(43, 38, 35, 0.04);
+  }
+  .fh-rec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .fh-rec-head h2 {
+    margin: 0;
+    font-size: 1.15rem;
+    color: #2B2623;
+  }
+  #fhRecAddBtn {
+    padding: 7px 12px;
+    border-radius: 10px;
+    border: none;
+    background: #E07A5F;
+    color: #FFFFFF;
+    font-weight: 600;
+    font-size: 0.88rem;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  #fhRecSearch {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid #E6DDD3;
+    background: #FAF5EE;
+    color: #2B2623;
+    font-size: 0.94rem;
+    margin-bottom: 10px;
+  }
+  #fhRecList {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 290px;
+    overflow-y: auto;
+  }
+  .fh-rec-empty {
+    font-size: 0.9rem;
+    color: #6E655E;
+    padding: 10px 4px;
+    text-align: center;
+  }
+  .fh-rec-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #FAF5EE;
+    border: 1px solid #E8D5C8;
+    cursor: pointer;
+    text-align: left;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .fh-rec-item-title {
+    font-weight: 600;
+    font-size: 0.96rem;
+    color: #2B2623;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fh-rec-tag {
+    flex-shrink: 0;
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: #F2E4D8;
+    color: #6E4A36;
+  }
+  #fhRecBackdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 15500;
+    background: rgba(43, 38, 35, 0.5);
+    backdrop-filter: blur(2px);
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  #fhRecBackdrop.open { display: flex; }
+  #fhRecModal {
+    width: 100%;
+    max-width: 520px;
+    max-height: 88vh;
+    display: flex;
+    flex-direction: column;
+    background: #FFFFFF;
+    border: 1px solid #E6DDD3;
+    border-radius: 16px;
+    padding: 18px;
+    box-shadow: 0 18px 40px rgba(43, 38, 35, 0.22);
+    box-sizing: border-box;
+  }
+  .fh-rec-modal-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  #fhRecModalTitle {
+    margin: 0;
+    font-size: 1.12rem;
+    color: #2B2623;
+  }
+  #fhRecCloseBtn {
+    background: #FFFFFF;
+    border: 1px solid #E6DDD3;
+    color: #6E655E;
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  #fhRecViewBody {
+    overflow-y: auto;
+    white-space: pre-wrap;
+    line-height: 1.55;
+    font-size: 0.95rem;
+    color: #2B2623;
+    background: #FAF5EE;
+    border: 1px solid #E8D5C8;
+    border-radius: 12px;
+    padding: 12px;
+    margin: 8px 0 14px;
+    flex: 1;
+  }
+  .fh-rec-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .fh-rec-actions button {
+    flex: 1;
+    padding: 9px 10px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    cursor: pointer;
+    border: 1px solid #E6DDD3;
+    background: #FAF5EE;
+    color: #2B2623;
+  }
+  .fh-rec-actions button.primary {
+    background: #E07A5F;
+    border-color: #E07A5F;
+    color: #FFFFFF;
+  }
+  .fh-rec-actions button.danger {
+    background: #FFF5F5;
+    border-color: #F2C6C6;
+    color: #B42318;
+  }
+  #fhRecForm {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+  }
+  #fhRecForm label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #6E655E;
+    margin-bottom: 4px;
+  }
+  #fhRecForm input,
+  #fhRecForm select,
+  #fhRecForm textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 10px;
+    border-radius: 10px;
+    border: 1px solid #E6DDD3;
+    background: #FAF5EE;
+    color: #2B2623;
+    font-family: inherit;
+    font-size: 0.94rem;
+  }
+  #fhRecForm textarea {
+    min-height: 220px;
+    resize: vertical;
+    line-height: 1.45;
+  }
+</style>
+<script id="fhRecipesScript">
+  // fhRecipesV1
+  (function() {
+    const TAGS = ['Dinner', 'Smoker', 'Griddle', 'Slow Cooker', 'Dutch Oven', 'Sides', 'Breakfast', 'Dessert', 'Other'];
+    let recipes = [];
+    let activeRecipe = null;
+
+    const ensureCard = () => {
+      let card = document.getElementById('fhRecipesCard');
+      if (card) return card;
+
+      card = document.createElement('section');
+      card.id = 'fhRecipesCard';
+      card.className = 'card';
+      card.innerHTML = `
+        <div class="fh-rec-head">
+          <h2>Family Recipes</h2>
+          <button type="button" id="fhRecAddBtn">+ Add Recipe</button>
+        </div>
+        <input type="search" id="fhRecSearch" placeholder="Search title, tag, or ingredient..." autocomplete="off" />
+        <div id="fhRecList"></div>`;
+
+      const noticeHeading = Array.from(document.querySelectorAll('h2')).find(h => /notice board/i.test(h.textContent || ''));
+      const noticeCard = noticeHeading ? noticeHeading.closest('section, .card') : null;
+      if (noticeCard && noticeCard.parentNode) {
+        noticeCard.parentNode.insertBefore(card, noticeCard.nextSibling);
+      } else {
+        (document.querySelector('main') || document.body).appendChild(card);
+      }
+
+      document.getElementById('fhRecAddBtn').addEventListener('click', () => openForm(null));
+      document.getElementById('fhRecSearch').addEventListener('input', renderList);
+      return card;
+    };
+
+    const ensureModal = () => {
+      let backdrop = document.getElementById('fhRecBackdrop');
+      if (backdrop) return backdrop;
+
+      backdrop = document.createElement('div');
+      backdrop.id = 'fhRecBackdrop';
+      backdrop.innerHTML = `
+        <div id="fhRecModal" role="dialog" aria-modal="true" aria-labelledby="fhRecModalTitle">
+          <div class="fh-rec-modal-head">
+            <div>
+              <h3 id="fhRecModalTitle">Recipe</h3>
+              <span id="fhRecViewTag" class="fh-rec-tag" style="display:none;margin-top:4px;"></span>
+            </div>
+            <button type="button" id="fhRecCloseBtn">Close</button>
+          </div>
+          <div id="fhRecViewWrap" style="display:none;flex-direction:column;flex:1;min-height:0;">
+            <div id="fhRecViewBody"></div>
+            <div class="fh-rec-actions">
+              <button type="button" id="fhRecCopyBtn">Copy</button>
+              <button type="button" id="fhRecEditBtn">Edit</button>
+              <button type="button" class="danger" id="fhRecDeleteBtn">Delete</button>
+            </div>
+          </div>
+          <div id="fhRecForm" style="display:none;">
+            <div>
+              <label for="fhRecTitleInput">Recipe Title</label>
+              <input id="fhRecTitleInput" type="text" placeholder="e.g., Smoked Turkey Brine" />
+            </div>
+            <div>
+              <label for="fhRecTagSelect">Tag</label>
+              <select id="fhRecTagSelect">${TAGS.map(t => `<option value="${t}">${t}</option>`).join('')}</select>
+            </div>
+            <div>
+              <label for="fhRecBodyInput">Recipe (paste straight from chat)</label>
+              <textarea id="fhRecBodyInput" placeholder="Paste ingredients and directions here..."></textarea>
+            </div>
+            <div class="fh-rec-actions">
+              <button type="button" id="fhRecCancelBtn">Cancel</button>
+              <button type="button" class="primary" id="fhRecSaveBtn">Save Recipe</button>
+            </div>
+          </div>
+        </div>`;
+      document.body.appendChild(backdrop);
+
+      const close = () => { backdrop.classList.remove('open'); };
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop || e.target.id === 'fhRecCloseBtn' || e.target.id === 'fhRecCancelBtn') close();
+      });
+
+      document.getElementById('fhRecCopyBtn').addEventListener('click', async () => {
+        if (!activeRecipe) return;
+        const btn = document.getElementById('fhRecCopyBtn');
+        try {
+          await navigator.clipboard.writeText(`${activeRecipe.title}\n\n${activeRecipe.body}`);
+          btn.textContent = 'Copied!';
+          setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
+        } catch (e) {}
+      });
+
+      document.getElementById('fhRecEditBtn').addEventListener('click', () => {
+        if (activeRecipe) openForm(activeRecipe);
+      });
+
+      document.getElementById('fhRecDeleteBtn').addEventListener('click', async () => {
+        if (!activeRecipe) return;
+        if (typeof requirePin === 'function' && !requirePin()) return;
+        if (!confirm(`Delete "${activeRecipe.title}"?`)) return;
+        const id = activeRecipe.id;
+        recipes = recipes.filter(r => r.id !== id);
+        renderList();
+        close();
+        if (typeof api === 'function') {
+          try {
+            await api(`recipes?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+          } catch (e) {}
+        }
+      });
+
+      document.getElementById('fhRecSaveBtn').addEventListener('click', async () => {
+        if (typeof requirePin === 'function' && !requirePin()) return;
+        const title = document.getElementById('fhRecTitleInput').value.trim();
+        const tag = document.getElementById('fhRecTagSelect').value || 'Dinner';
+        const body = document.getElementById('fhRecBodyInput').value.trim();
+        if (!title || !body) {
+          alert('Please enter a title and recipe text.');
+          return;
+        }
+
+        const payload = { title, tag, body, updated_at: new Date().toISOString() };
+        const editingId = activeRecipe ? activeRecipe.id : null;
+        close();
+
+        if (typeof api === 'function') {
+          try {
+            if (editingId) {
+              await api(`recipes?id=eq.${encodeURIComponent(editingId)}`, {
+                method: 'PATCH',
+                headers: { 'Prefer': 'return=representation' },
+                body: JSON.stringify(payload)
+              });
+            } else {
+              await api('recipes', {
+                method: 'POST',
+                headers: { 'Prefer': 'return=representation' },
+                body: JSON.stringify(payload)
+              });
+            }
+            await loadRecipes();
+          } catch (e) {}
+        }
+      });
+
+      return backdrop;
+    };
+
+    const openView = (rec) => {
+      activeRecipe = rec;
+      const backdrop = ensureModal();
+      document.getElementById('fhRecModalTitle').textContent = rec.title;
+      const tagEl = document.getElementById('fhRecViewTag');
+      tagEl.textContent = rec.tag || 'Dinner';
+      tagEl.style.display = 'inline-block';
+      document.getElementById('fhRecViewBody').textContent = rec.body;
+      document.getElementById('fhRecForm').style.display = 'none';
+      document.getElementById('fhRecViewWrap').style.display = 'flex';
+      backdrop.classList.add('open');
+    };
+
+    const openForm = (rec) => {
+      activeRecipe = rec || null;
+      const backdrop = ensureModal();
+      document.getElementById('fhRecModalTitle').textContent = rec ? 'Edit Recipe' : 'Add Recipe';
+      document.getElementById('fhRecViewTag').style.display = 'none';
+      document.getElementById('fhRecViewWrap').style.display = 'none';
+      document.getElementById('fhRecForm').style.display = 'flex';
+      document.getElementById('fhRecTitleInput').value = rec ? rec.title : '';
+      document.getElementById('fhRecTagSelect').value = (rec && TAGS.includes(rec.tag)) ? rec.tag : 'Dinner';
+      document.getElementById('fhRecBodyInput').value = rec ? rec.body : '';
+      backdrop.classList.add('open');
+      setTimeout(() => document.getElementById('fhRecTitleInput')?.focus(), 40);
+    };
+
+    const renderList = () => {
+      ensureCard();
+      const list = document.getElementById('fhRecList');
+      const q = (document.getElementById('fhRecSearch')?.value || '').trim().toLowerCase();
+      if (!list) return;
+      list.innerHTML = '';
+
+      const filtered = recipes.filter(r => {
+        if (!q) return true;
+        return (r.title || '').toLowerCase().includes(q)
+          || (r.tag || '').toLowerCase().includes(q)
+          || (r.body || '').toLowerCase().includes(q);
+      });
+
+      if (!filtered.length) {
+        const empty = document.createElement('div');
+        empty.className = 'fh-rec-empty';
+        empty.textContent = recipes.length ? 'No matching recipes.' : 'No recipes saved yet. Tap + Add Recipe to paste one in.';
+        list.appendChild(empty);
+        return;
+      }
+
+      filtered.forEach(rec => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'fh-rec-item';
+
+        const title = document.createElement('span');
+        title.className = 'fh-rec-item-title';
+        title.textContent = rec.title;
+
+        const tag = document.createElement('span');
+        tag.className = 'fh-rec-tag';
+        tag.textContent = rec.tag || 'Dinner';
+
+        btn.appendChild(title);
+        btn.appendChild(tag);
+        btn.addEventListener('click', () => openView(rec));
+        list.appendChild(btn);
+      });
+    };
+
+    const loadRecipes = async () => {
+      if (typeof api !== 'function') return;
+      try {
+        const rows = await api('recipes?select=*&order=updated_at.desc');
+        if (Array.isArray(rows)) {
+          recipes = rows;
+          renderList();
+        }
+      } catch (e) {
+        renderList();
+      }
+    };
+
+    const init = () => {
+      ensureCard();
+      ensureModal();
+      renderList();
+      loadRecipes();
+      setInterval(loadRecipes, 8000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) loadRecipes();
+      });
+    };
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+  })();
+</script>
 </body>
 </html>
