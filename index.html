@@ -1141,6 +1141,8 @@
 </script>
 <style id="fhSwipeAndMonthStyle">
   section[data-tab="tonight"] { touch-action: pan-y; user-select: none; }
+  .fh-card-nav { display: inline-flex; gap: 4px; align-items: center; margin-left: 8px; }
+  .fh-day-arrow { padding: 2px 8px; font-size: 0.95rem; line-height: 1.2; border-radius: 7px; }
   #fhMonthHeader {
     display: none;
     text-align: center;
@@ -1178,6 +1180,19 @@
       return el;
     };
 
+    const syncOffsetsToSelected = (targetDate) => {
+      const now = new Date();
+      const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const curWeekStart = new Date(todayMidnight.getFullYear(), todayMidnight.getMonth(), todayMidnight.getDate() - todayMidnight.getDay());
+      const tgtWeekStart = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate() - targetDate.getDay());
+      if (typeof weekOffset !== 'undefined') {
+        weekOffset = Math.round((tgtWeekStart - curWeekStart) / 604800000);
+      }
+      if (typeof monthOffset !== 'undefined') {
+        monthOffset = (targetDate.getFullYear() - now.getFullYear()) * 12 + (targetDate.getMonth() - now.getMonth());
+      }
+    };
+
     const syncMonthHeader = () => {
       const el = ensureMonthHeader();
       if (!el) return;
@@ -1187,11 +1202,9 @@
         el.classList.remove('visible');
         return;
       }
-      const labelMatch = (document.getElementById('selectedDateLabel')?.textContent || '').match(/\b(\d{4}-\d{2}-\d{2})\b/);
-      const activeDate = parseIso(labelMatch ? labelMatch[1] : '') || new Date();
       const baseMonth = (typeof monthOffset === 'number')
         ? new Date(new Date().getFullYear(), new Date().getMonth() + monthOffset, 1)
-        : activeDate;
+        : new Date();
       el.textContent = baseMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
       el.classList.add('visible');
     };
@@ -1202,17 +1215,23 @@
       current.setDate(current.getDate() + deltaDays);
       const nextIso = toIso(current);
 
-      const targetBtn = document.querySelector(`.cal-grid button.day[data-date="${nextIso}"]`);
-      if (targetBtn && typeof selectedDate !== 'undefined') {
-        selectedDate = nextIso;
-        if (typeof renderAll === 'function') renderAll();
-      } else if (typeof selectedDate !== 'undefined') {
-        selectedDate = nextIso;
-        if (typeof weekOffset === 'number' && calMode === 'week') weekOffset += deltaDays;
-        if (typeof renderAll === 'function') renderAll();
-      }
+      if (typeof selectedDate !== 'undefined') selectedDate = nextIso;
+      syncOffsetsToSelected(current);
+
+      if (typeof renderAll === 'function') renderAll();
       window.dispatchEvent(new CustomEvent('fh:dinner-state-updated', { detail: { date: nextIso } }));
       syncMonthHeader();
+    };
+
+    const ensureCardArrows = () => {
+      const h2 = document.querySelector('section[data-tab="tonight"] h2');
+      if (!h2 || document.getElementById('fhPrevDayBtn')) return;
+      const wrap = document.createElement('span');
+      wrap.className = 'fh-card-nav';
+      wrap.innerHTML = '<button type="button" class="fh-day-arrow" id="fhPrevDayBtn" title="Previous day">&lsaquo;</button><button type="button" class="fh-day-arrow" id="fhNextDayBtn" title="Next day">&rsaquo;</button>';
+      h2.appendChild(wrap);
+      document.getElementById('fhPrevDayBtn').addEventListener('click', (e) => { e.stopPropagation(); stepDinnerDay(-1); });
+      document.getElementById('fhNextDayBtn').addEventListener('click', (e) => { e.stopPropagation(); stepDinnerDay(1); });
     };
 
     const bindSwipe = () => {
@@ -1241,6 +1260,7 @@
 
     const init = () => {
       ensureMonthHeader();
+      ensureCardArrows();
       syncMonthHeader();
       bindSwipe();
       document.addEventListener('click', (e) => {
@@ -1249,7 +1269,7 @@
         }
       });
       window.addEventListener('fh:dinner-state-updated', syncMonthHeader);
-      setInterval(syncMonthHeader, 800);
+      setInterval(() => { ensureCardArrows(); syncMonthHeader(); }, 800);
     };
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
