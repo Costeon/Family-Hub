@@ -976,5 +976,5 @@
     else setup();
   })();
 </script>
-</body>
+<style id="fhForceModalFix">section[data-tab="tonight"] .row:has(#mealInput),section[data-tab="tonight"] .fh-edit-controls{display:none!important}#fhDinnerModalOverlay .row:has(#mealInput){display:flex!important;flex-direction:column!important;gap:10px!important}</style><script id="fhForceModalScript">document.addEventListener("click",function(e){if(e.target.closest(".cal-grid .day")){setTimeout(function(){var o=document.getElementById("fhDinnerModalOverlay");var b=document.getElementById("fhDinnerModalBody");var r=document.querySelector("section[data-tab=\"tonight\"] .row:has(#mealInput)");if(b&&r&&!b.contains(r))b.appendChild(r);if(o)o.classList.add("open");},80);}});</script></body>
 </html>
