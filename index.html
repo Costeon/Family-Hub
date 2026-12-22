@@ -409,247 +409,80 @@
     loadWeather(); loadAll(); setInterval(loadAll, 8000);
   </script>
 <style id="familyhubDashboardV2Styles">
-  /* Bigger, cleaner calendar day tiles */
-  .cal-grid .day {
-    min-height: 92px !important;
-    padding: 8px 6px !important;
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: flex-start !important;
-    gap: 4px !important;
-    cursor: pointer !important;
-    word-break: normal !important;
-    overflow-wrap: break-word !important;
-  }
-  @media (max-width: 640px) {
-    .cal-grid .day { min-height: 86px !important; }
-  }
-
-  /* Read-only Tonight's Dinner summary */
-  section[data-tab="tonight"].fh-readonly .fh-edit-controls {
-    display: none !important;
-  }
-  #fhTonightSummary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 12px 14px;
-    margin: 8px 0 12px;
-    border-radius: 12px;
-    background: rgba(15, 23, 42, 0.55);
-    border: 1px solid rgba(56, 189, 248, 0.25);
-  }
-  #fhTonightSummary .fh-summary-meal {
-    font-size: 1.05rem;
-    font-weight: 600;
-    color: #f8fafc;
-  }
-  #fhTonightSummary .fh-summary-meta {
-    font-size: 0.85rem;
-    color: #94a3b8;
-    margin-top: 2px;
-  }
-  #fhEditTodayBtn {
-    padding: 6px 12px;
-    border-radius: 8px;
-    border: 1px solid rgba(56, 189, 248, 0.45);
-    background: rgba(56, 189, 248, 0.14);
-    color: #e0f2fe;
-    font-size: 0.85rem;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-
-  /* Modal overlay for editing any day */
-  #fhDinnerModalOverlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
-    background: rgba(2, 6, 23, 0.78);
-    backdrop-filter: blur(4px);
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-  }
-  #fhDinnerModalOverlay.open { display: flex; }
-  #fhDinnerModal {
-    width: 100%;
-    max-width: 420px;
-    background: #0f172a;
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    border-radius: 16px;
-    padding: 18px;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
-  }
-  #fhDinnerModalHead {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 12px;
-  }
-  #fhDinnerModalTitle {
-    margin: 0;
-    font-size: 1.08rem;
-    color: #f8fafc;
-  }
-  #fhDinnerModalClose {
-    background: transparent;
-    border: 1px solid rgba(148, 163, 184, 0.35);
-    color: #cbd5e1;
-    border-radius: 8px;
-    padding: 4px 10px;
-    cursor: pointer;
-  }
-  #fhDinnerModalBody {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  #fhDinnerModalBody input,
-  #fhDinnerModalBody select,
-  #fhDinnerModalBody button {
-    width: 100% !important;
-    max-width: 100% !important;
-  }
-
-  /* Tools view hides Kitchen Timers on main dashboard */
-  section[data-tab="timers"].fh-hidden-in-main { display: none !important; }
-  body.fh-tools-open section[data-tab="timers"] { display: block !important; }
+  .cal-grid .day { min-height: 76px !important; padding: 8px 6px !important; display: flex !important; flex-direction: column !important; justify-content: flex-start !important; gap: 4px !important; cursor: pointer !important; }
+  section[data-tab="tonight"] .fh-edit-controls { display: none !important; }
+  #fhTonightSummary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; margin: 8px 0 12px; border-radius: 12px; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(56, 189, 248, 0.25); }
+  #fhTonightSummary .fh-summary-meal { font-size: 1.05rem; font-weight: 600; color: #f8fafc; }
+  #fhTonightSummary .fh-summary-meta { font-size: 0.85rem; color: #94a3b8; margin-top: 2px; }
+  .fh-summary-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  #fhCopyDinnerBtn { padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.4); background: rgba(30, 41, 59, 0.7); color: #e2e8f0; font-size: 0.85rem; cursor: pointer; }
+  #fhCopyDinnerBtn.copied { border-color: rgba(74, 222, 128, 0.65); color: #86efac; }
+  #fhDinnerModalOverlay, #fhToolsModalOverlay { display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(4px); align-items: center; justify-content: center; padding: 16px; }
+  #fhDinnerModalOverlay.open, #fhToolsModalOverlay.open { display: flex; }
+  .fh-modal-card { width: 100%; max-width: 460px; max-height: 88vh; overflow: auto; background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 16px; padding: 18px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55); }
+  .fh-modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .fh-modal-head h3 { margin: 0; font-size: 1.08rem; color: #f8fafc; }
+  .fh-modal-close { background: transparent; border: 1px solid rgba(148, 163, 184, 0.35); color: #cbd5e1; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+  #fhDinnerModalBody { display: flex; flex-direction: column; gap: 10px; }
+  #fhDinnerModalBody input, #fhDinnerModalBody select, #fhDinnerModalBody button { width: 100% !important; max-width: 100% !important; }
+  section[data-tab="timers"] { display: none !important; }
+  #fhToolsModalOverlay.open section[data-tab="timers"] { display: block !important; margin: 0; border: none; padding: 0; background: transparent; }
 </style>
-
 <script id="familyhubDashboardV2Script">
   (function() {
     const setup = () => {
       const dinnerCard = document.querySelector('section[data-tab="tonight"]');
       const timersCard = document.querySelector('section[data-tab="timers"]');
       if (!dinnerCard) return;
-
-      // 1. Wrap the original dinner form controls so we can move them into the modal
-      const formRow = dinnerCard.querySelector('form') || dinnerCard.querySelector('select')?.closest('div');
-      let modalOverlay = document.getElementById('fhDinnerModalOverlay');
-      if (!modalOverlay) {
-        modalOverlay = document.createElement('div');
-        modalOverlay.id = 'fhDinnerModalOverlay';
-        modalOverlay.innerHTML = `
-          <div id="fhDinnerModal" role="dialog" aria-modal="true">
-            <div id="fhDinnerModalHead">
-              <h3 id="fhDinnerModalTitle">Edit Dinner</h3>
-              <button type="button" id="fhDinnerModalClose">Close</button>
-            </div>
-            <div id="fhDinnerModalBody"></div>
-          </div>`;
-        document.body.appendChild(modalOverlay);
-      }
-
-      const modalBody = document.getElementById('fhDinnerModalBody');
-      const modalTitle = document.getElementById('fhDinnerModalTitle');
-      const closeBtn = document.getElementById('fhDinnerModalClose');
-
-      if (formRow && !modalBody.contains(formRow)) {
-        // If Save button is in a sibling row inside dinnerCard, move all input/select/save rows together
-        const controlRows = [...dinnerCard.children].filter(el =>
-          el.querySelector && (el.querySelector('select') || el.querySelector('input') || /save/i.test(el.textContent || '')) &&
-          !/home tonight/i.test(el.textContent || '') &&
-          el.tagName !== 'H2' && el.tagName !== 'H3' && el.id !== 'fhTonightSummary'
-        );
-        controlRows.forEach(r => modalBody.appendChild(r));
-      }
-
-      // 2. Build read-only summary inside Tonight's Dinner card
+      let dinnerOverlay = document.getElementById('fhDinnerModalOverlay') || Object.assign(document.createElement('div'), { id: 'fhDinnerModalOverlay', innerHTML: '<div class="fh-modal-card" role="dialog" aria-modal="true"><div class="fh-modal-head"><h3 id="fhDinnerModalTitle">Edit Dinner</h3><button type="button" class="fh-modal-close" id="fhDinnerModalClose">Close</button></div><div id="fhDinnerModalBody"></div></div>' });
+      if (!dinnerOverlay.parentNode) document.body.appendChild(dinnerOverlay);
+      let toolsOverlay = document.getElementById('fhToolsModalOverlay') || Object.assign(document.createElement('div'), { id: 'fhToolsModalOverlay', innerHTML: '<div class="fh-modal-card" role="dialog" aria-modal="true"><div class="fh-modal-head"><h3>Tools</h3><button type="button" class="fh-modal-close" id="fhToolsModalClose">Close</button></div><div id="fhToolsModalBody"></div></div>' });
+      if (!toolsOverlay.parentNode) document.body.appendChild(toolsOverlay);
+      const dinnerBody = document.getElementById('fhDinnerModalBody'), dinnerTitle = document.getElementById('fhDinnerModalTitle'), toolsBody = document.getElementById('fhToolsModalBody');
+      const editControls = dinnerCard.querySelector('.fh-edit-controls');
+      if (editControls && !dinnerBody.contains(editControls)) dinnerBody.appendChild(editControls);
+      if (timersCard && !toolsBody.contains(timersCard)) toolsBody.appendChild(timersCard);
       let summary = document.getElementById('fhTonightSummary');
       if (!summary) {
-        summary = document.createElement('div');
-        summary.id = 'fhTonightSummary';
-        summary.innerHTML = `
-          <div>
-            <div class="fh-summary-meal" id="fhSummaryMeal">Loading...</div>
-            <div class="fh-summary-meta" id="fhSummaryMeta"></div>
-          </div>
-          
-        const header = dinnerCard.querySelector('h2, h3');
-        if (header && header.parentElement === dinnerCard) header.insertAdjacentElement('afterend', summary);
-        else dinnerCard.prepend(summary);
+        summary = document.createElement('div'); summary.id = 'fhTonightSummary';
+        summary.innerHTML = '<div><div class="fh-summary-meal" id="fhSummaryMeal">Loading...</div><div class="fh-summary-meta" id="fhSummaryMeta"></div></div><div class="fh-summary-actions"><button type="button" id="fhCopyDinnerBtn">Copy</button></div>';
+        dinnerCard.querySelector('h2')?.insertAdjacentElement('afterend', summary);
       }
-
       const syncSummary = () => {
-        const mealEl = document.getElementById('fhSummaryMeal');
-        const metaEl = document.getElementById('fhSummaryMeta');
+        const mealEl = document.getElementById('fhSummaryMeal'), metaEl = document.getElementById('fhSummaryMeta');
         if (!mealEl || !metaEl) return;
-
-        const selects = [...modalBody.querySelectorAll('select')];
-        const mealInput = [...modalBody.querySelectorAll('input')].find(i => i.type === 'text' || !i.type);
-        const cookVal = selects[0]?.value || 'Unassigned';
-        const statusVal = selects[1]?.value || '';
-        const mealVal = (mealInput?.value || '').trim();
-
-        const dateMatch = (dinnerCard.innerText || '').match(/\b(\d{4}-\d{2}-\d{2})\b/);
-        const selDate = dateMatch ? dateMatch[1] : '';
-
-        const nextMeal = mealVal || 'No meal planned yet';
-        const nextMeta = [cookVal, statusVal, selDate].filter(Boolean).join(' • ');
-        const nextTitle = selDate ? 'Edit Dinner — ' + selDate : 'Edit Dinner';
-        if (mealEl.textContent !== nextMeal) mealEl.textContent = nextMeal;
-        if (metaEl.textContent !== nextMeta) metaEl.textContent = nextMeta;
-        if (modalTitle.textContent !== nextTitle) modalTitle.textContent = nextTitle;
+        const m = (document.getElementById('selectedDateLabel')?.textContent || '').match(/\b(\d{4}-\d{2}-\d{2})\b/);
+        const selDate = m ? m[1] : '';
+        const rec = (typeof dinners === 'object' && selDate && dinners[selDate]) ? dinners[selDate] : null;
+        mealEl.textContent = (rec?.meal ?? document.getElementById('mealInput')?.value ?? '').trim() || 'No meal planned yet';
+        metaEl.textContent = [rec?.cook || document.getElementById('cookSelect')?.value || 'Open', rec?.status || document.getElementById('statusSelect')?.value || '', selDate].filter(Boolean).join(' \u2022 ');
+        dinnerTitle.textContent = selDate ? 'Edit Dinner \u2014 ' + selDate : 'Edit Dinner';
       };
-
-      const openModal = () => {
-        syncSummary();
-        modalOverlay.classList.add('open');
-      };
-      const closeModal = () => modalOverlay.classList.remove('open');
-
-      
-      closeBtn?.addEventListener('click', closeModal);
-      modalOverlay.addEventListener('click', (e) => {
-        if (e.target === modalOverlay) closeModal();
+      const openDinnerModal = () => { syncSummary(); dinnerOverlay.classList.add('open'); };
+      const closeDinnerModal = () => dinnerOverlay.classList.remove('open');
+      const openToolsModal = () => toolsOverlay.classList.add('open');
+      const closeToolsModal = () => toolsOverlay.classList.remove('open');
+      document.getElementById('fhDinnerModalClose')?.addEventListener('click', closeDinnerModal);
+      dinnerOverlay.addEventListener('click', (e) => { if (e.target === dinnerOverlay) closeDinnerModal(); });
+      document.getElementById('fhToolsModalClose')?.addEventListener('click', closeToolsModal);
+      toolsOverlay.addEventListener('click', (e) => { if (e.target === toolsOverlay) closeToolsModal(); });
+      dinnerBody.addEventListener('click', (e) => { if (e.target.closest('button')?.textContent?.match(/save/i)) setTimeout(() => { syncSummary(); closeDinnerModal(); }, 250); });
+      document.addEventListener('click', (e) => { if (e.target.closest('.cal-grid .day[data-date]')) setTimeout(openDinnerModal, 60); });
+      window.addEventListener('fh:dinner-state-updated', syncSummary);
+      const copyBtn = document.getElementById('fhCopyDinnerBtn');
+      copyBtn?.addEventListener('click', async () => {
+        const meal = (document.getElementById('fhSummaryMeal')?.textContent || '').trim();
+        const meta = (document.getElementById('fhSummaryMeta')?.textContent || '').trim();
+        const pills = [...dinnerCard.querySelectorAll('#headcountBar button')].map(b => b.textContent.trim());
+        try { await navigator.clipboard.writeText(["Dinner: " + meal, meta, pills.length ? "Who's home: " + pills.join(', ') : ''].filter(Boolean).join('\n')); copyBtn.textContent = 'Copied!'; copyBtn.classList.add('copied'); }
+        catch { copyBtn.textContent = 'Failed'; }
+        setTimeout(() => { copyBtn.textContent = 'Copy'; copyBtn.classList.remove('copied'); }, 1500);
       });
-
-      // Close modal & refresh summary after clicking Save inside modal
-      modalBody.addEventListener('click', (e) => {
-        const btn = e.target.closest('button');
-        if (btn && /save/i.test(btn.textContent || '')) {
-          setTimeout(() => { syncSummary(); closeModal(); }, 250);
-        }
-      });
-
-      // Open modal when tapping any day tile in the Dinner Calendar
-      document.addEventListener('click', (e) => {
-        const dayTile = e.target.closest('.cal-grid .day');
-        if (dayTile) {
-          setTimeout(() => { syncSummary(); openModal(); }, 60);
-        }
-      });
-
-      // 3. Hide Kitchen Timers on main dashboard and relabel bottom tab to "Tools"
-      if (timersCard) timersCard.classList.add('fh-hidden-in-main');
-      const bottomButtons = [...document.querySelectorAll('nav button, .bottom-nav button, footer button, nav a')];
-      const timersTab = bottomButtons.find(el => /timers/i.test(el.textContent || ''));
-      if (timersTab) {
-        timersTab.textContent = 'Tools';
-        timersTab.addEventListener('click', (e) => {
-          e.preventDefault();
-          const opening = !document.body.classList.contains('fh-tools-open');
-          document.body.classList.toggle('fh-tools-open', opening);
-          if (opening && timersCard) {
-            timersCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }
-        });
-      }
-      bottomButtons.filter(el => el !== timersTab).forEach(el => {
-        el.addEventListener('click', () => document.body.classList.remove('fh-tools-open'));
-      });
-
-      const mo = new MutationObserver(syncSummary);
-      setInterval(syncSummary, 1000);
-      
-      setTimeout(syncSummary, 150);
+      const toolsTab = [...document.querySelectorAll('nav button')].find(b => /timers|tools/i.test(b.textContent || ''));
+      if (toolsTab) { toolsTab.textContent = 'Tools'; toolsTab.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openToolsModal(); }; }
+      syncSummary(); setInterval(syncSummary, 1000);
     };
-
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setup);
-    else setup();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setup); else setup();
   })();
 </script>
 <style id="familyhubCopySummaryStyles">
