@@ -1023,5 +1023,121 @@
     else start();
   })();
 </script>
+<style id="fhDayModalRepairStyle">
+  #fhDayEditorBackdrop { display:none; position:fixed; inset:0; z-index:10000; background:rgba(2,6,23,0.8); backdrop-filter:blur(4px); align-items:center; justify-content:center; padding:16px; }
+  #fhDayEditorBackdrop.open { display:flex; }
+  #fhDayEditorCard { width:100%; max-width:440px; background:#0f172a; border:1px solid rgba(56,189,248,0.45); border-radius:16px; padding:18px; box-shadow:0 24px 60px rgba(0,0,0,0.6); }
+  #fhDayEditorHead { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+  #fhDayEditorHead h3 { margin:0; font-size:1.08rem; color:#f8fafc; }
+  #fhDayEditorClose { background:transparent; border:1px solid rgba(148,163,184,0.4); color:#e2e8f0; border-radius:8px; padding:5px 10px; }
+  #fhDayEditorForm { display:flex; flex-direction:column; gap:10px; }
+  #fhDayEditorForm label { font-size:0.8rem; color:#94a3b8; }
+  #fhDayEditorForm select, #fhDayEditorForm input, #fhDayEditorForm button { width:100%; }
+</style>
+<script id="fhDayModalRepairScript">
+  (function() {
+    const ensureModal = () => {
+      let backdrop = document.getElementById('fhDayEditorBackdrop');
+      if (backdrop) return backdrop;
+      backdrop = document.createElement('div');
+      backdrop.id = 'fhDayEditorBackdrop';
+      backdrop.innerHTML = `
+        <div id="fhDayEditorCard" role="dialog" aria-modal="true" aria-labelledby="fhDayEditorTitle">
+          <div id="fhDayEditorHead">
+            <h3 id="fhDayEditorTitle">Edit Dinner</h3>
+            <button type="button" id="fhDayEditorClose">Close</button>
+          </div>
+          <div id="fhDayEditorForm">
+            <div>
+              <label for="fhModalCook">Who's cooking</label>
+              <select id="fhModalCook">
+                <option value="">Open</option>
+                <option>Mom</option><option>Dad</option><option>Joseph</option><option>Gino</option><option>Ana</option>
+              </select>
+            </div>
+            <div>
+              <label for="fhModalMeal">What's for dinner</label>
+              <input id="fhModalMeal" type="text" placeholder="e.g., Spaghetti, Tacos, Dunno yet" />
+            </div>
+            <div>
+              <label for="fhModalStatus">Status</label>
+              <select id="fhModalStatus">
+                <option>Planned</option><option>Shopped</option><option>Prepping</option><option>Ready</option>
+              </select>
+            </div>
+            <button type="button" class="primary" id="fhModalSaveBtn">Save Dinner</button>
+          </div>
+        </div>`;
+      document.body.appendChild(backdrop);
+
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop || e.target.id === 'fhDayEditorClose') {
+          backdrop.classList.remove('open');
+        }
+      });
+
+      document.getElementById('fhModalSaveBtn').addEventListener('click', async () => {
+        const dateKey = backdrop.dataset.date || selectedDate;
+        const cookVal = document.getElementById('fhModalCook').value || 'Open';
+        const mealVal = document.getElementById('fhModalMeal').value.trim();
+        const statusVal = document.getElementById('fhModalStatus').value || 'Planned';
+
+        if (typeof requirePin === 'function' && !requirePin()) return;
+
+        const payload = {
+          date: dateKey,
+          cook: cookVal,
+          meal: mealVal,
+          status: statusVal,
+          updated_at: new Date().toISOString()
+        };
+
+        if (typeof dinners === 'object') dinners[dateKey] = payload;
+        const cookEl = document.getElementById('cookSelect');
+        const mealEl = document.getElementById('mealInput');
+        const statusEl = document.getElementById('statusSelect');
+        if (cookEl) cookEl.value = cookVal === 'Open' ? '' : cookVal;
+        if (mealEl) { mealEl.value = mealVal; mealEl.dataset.dirty = '0'; }
+        if (statusEl) statusEl.value = statusVal;
+
+        if (typeof renderCalendar === 'function') renderCalendar();
+        window.dispatchEvent(new CustomEvent('fh:dinner-state-updated', { detail: { date: dateKey, record: payload } }));
+        backdrop.classList.remove('open');
+
+        if (typeof api === 'function') {
+          await api('dinners?on_conflict=date', {
+            method: 'POST',
+            headers: { 'Prefer': 'resolution=merge-duplicates,return=representation' },
+            body: JSON.stringify(payload)
+          });
+        }
+      });
+      return backdrop;
+    };
+
+    const openForDate = (dateKey) => {
+      if (!dateKey) return;
+      const backdrop = ensureModal();
+      const rec = (typeof dinners === 'object' && dinners[dateKey]) ? dinners[dateKey] : {};
+      backdrop.dataset.date = dateKey;
+      document.getElementById('fhDayEditorTitle').textContent = 'Edit Dinner — ' + dateKey;
+      document.getElementById('fhModalCook').value = (rec.cook && rec.cook !== 'Open') ? rec.cook : '';
+      document.getElementById('fhModalMeal').value = rec.meal || '';
+      document.getElementById('fhModalStatus').value = rec.status || 'Planned';
+      backdrop.classList.add('open');
+      setTimeout(() => document.getElementById('fhModalMeal')?.focus(), 40);
+    };
+
+    document.addEventListener('click', (e) => {
+      const dayBtn = e.target.closest('.cal-grid button.day');
+      if (!dayBtn) return;
+      const dateKey = dayBtn.dataset.date || (typeof selectedDate === 'string' ? selectedDate : '');
+      setTimeout(() => openForDate(dateKey), 30);
+    }, true);
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ensureModal);
+    else ensureModal();
+  })();
+</script>
 </body>
 </html>
