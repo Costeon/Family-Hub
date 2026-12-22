@@ -1674,5 +1674,135 @@
     color: #FFFFFF !important;
   }
 </style>
+<style id="fhDevicePinGateStyle">
+  #fhPinGateOverlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 20000;
+    background: #FAF6F0;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  #fhPinGateOverlay.open { display: flex; }
+  #fhPinGateCard {
+    width: 100%;
+    max-width: 340px;
+    background: #FFFFFF;
+    border: 1px solid #E6DDD3;
+    border-radius: 16px;
+    padding: 24px 20px;
+    box-shadow: 0 16px 40px rgba(43, 38, 35, 0.12);
+    text-align: center;
+  }
+  #fhPinGateCard h2 {
+    margin: 0 0 6px;
+    color: #2B2623;
+    font-size: 1.25rem;
+  }
+  #fhPinGateCard p {
+    margin: 0 0 16px;
+    color: #6E655E;
+    font-size: 0.9rem;
+  }
+  #fhPinGateInput {
+    width: 100%;
+    box-sizing: border-box;
+    text-align: center;
+    font-size: 1.3rem;
+    letter-spacing: 0.25em;
+    padding: 10px 12px;
+    border-radius: 10px;
+    margin-bottom: 12px;
+  }
+  #fhPinGateSubmit {
+    width: 100%;
+    padding: 11px;
+    border-radius: 10px;
+    background: #E07A5F !important;
+    border: 1px solid #E07A5F !important;
+    color: #FFFFFF !important;
+    font-weight: 600;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+  #fhPinGateError {
+    min-height: 18px;
+    margin-top: 10px;
+    color: #C53030;
+    font-size: 0.85rem;
+    font-weight: 500;
+  }
+</style>
+<script id="fhDevicePinGateScript">
+  (function() {
+    const STORAGE_KEY = 'fh_device_unlocked_v1';
+    const EXPECTED_PIN = '2484';
+
+    const grantAccess = () => {
+      try { if (typeof unlocked !== 'undefined') unlocked = true; } catch (e) {}
+      window.requirePin = () => true;
+      const overlay = document.getElementById('fhPinGateOverlay');
+      if (overlay) overlay.classList.remove('open');
+    };
+
+    const hideHeaderPinBtn = () => {
+      document.querySelectorAll('button').forEach((b) => {
+        if (/unlock\s*\(pin\)|lock\s*\(pin\)/i.test((b.textContent || '').trim())) {
+          b.style.display = 'none';
+        }
+      });
+    };
+
+    const showGate = () => {
+      let overlay = document.getElementById('fhPinGateOverlay');
+      if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'fhPinGateOverlay';
+        overlay.innerHTML = `
+          <div id="fhPinGateCard" role="dialog" aria-modal="true">
+            <h2>Family Hub</h2>
+            <p>Enter the family PIN once to unlock this device.</p>
+            <input id="fhPinGateInput" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" placeholder="PIN" />
+            <button type="button" id="fhPinGateSubmit">Unlock Device</button>
+            <div id="fhPinGateError"></div>
+          </div>`;
+        document.body.appendChild(overlay);
+
+        const input = document.getElementById('fhPinGateInput');
+        const err = document.getElementById('fhPinGateError');
+        const tryUnlock = () => {
+          if (input.value.trim() === EXPECTED_PIN) {
+            localStorage.setItem(STORAGE_KEY, '1');
+            err.textContent = '';
+            grantAccess();
+          } else {
+            err.textContent = 'Incorrect PIN. Try again.';
+            input.value = '';
+            input.focus();
+          }
+        };
+
+        document.getElementById('fhPinGateSubmit').addEventListener('click', tryUnlock);
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryUnlock(); });
+      }
+      overlay.classList.add('open');
+      setTimeout(() => document.getElementById('fhPinGateInput')?.focus(), 50);
+    };
+
+    const init = () => {
+      hideHeaderPinBtn();
+      if (localStorage.getItem(STORAGE_KEY) === '1') {
+        grantAccess();
+      } else {
+        showGate();
+      }
+    };
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+  })();
+</script>
 </body>
 </html>
