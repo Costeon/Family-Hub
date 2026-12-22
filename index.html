@@ -132,6 +132,63 @@
     margin: 2px 0;
   }
 </style>
+<style id="fhWeatherDesktopCardStyles">
+  @media (min-width: 901px) {
+    .weather-btn.fh-wx-card-btn {
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 12px !important;
+      padding: 10px 18px !important;
+      border-radius: 16px !important;
+      background: linear-gradient(180deg, #e8f4fc 0%, #d4ecfb 100%) !important;
+      border: 1px solid #9fd0f0 !important;
+      color: #0f2942 !important;
+      box-shadow: 0 4px 12px rgba(15, 41, 66, 0.08) !important;
+      text-align: left !important;
+    }
+    .weather-btn.fh-wx-card-btn:hover {
+      border-color: #38bdf8 !important;
+    }
+    .fh-wx-card-btn .fh-wx-compact { display: none; }
+    .fh-wx-card-btn .fh-wx-full {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .fh-wx-card-btn .fh-wx-hero-icon svg {
+      width: 38px;
+      height: 38px;
+      display: block;
+    }
+    .fh-wx-card-btn .fh-wx-temp {
+      font-size: 1.55rem;
+      font-weight: 800;
+      line-height: 1.05;
+      color: #0f2942;
+    }
+    .fh-wx-card-btn .fh-wx-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      font-size: 0.85rem;
+      color: #335c81;
+      line-height: 1.25;
+    }
+    .fh-wx-card-btn .fh-wx-meta strong {
+      color: #0f2942;
+      font-size: 0.92rem;
+    }
+    .fh-wx-card-btn .fh-wx-caret {
+      font-size: 0.85rem;
+      color: #335c81;
+      margin-left: 4px;
+    }
+  }
+  @media (max-width: 900px) {
+    .fh-wx-card-btn .fh-wx-full { display: none; }
+    .fh-wx-card-btn .fh-wx-compact { display: inline; }
+  }
+</style>
 </head>
 <body>
   <header>
@@ -430,7 +487,20 @@
         const periods = hrData.properties?.periods || [];
         if (!periods.length) throw new Error('No NWS periods');
         const cur = periods[0];
-        bar.innerHTML = `<button type="button" class="weather-btn" id="weatherToggleBtn">Eagle Lake: <strong>${cur.temperature}&deg;${cur.temperatureUnit}</strong> (${cur.shortForecast}) &blacktriangledown;</button>`;
+        const curRain = cur.probabilityOfPrecipitation?.value ?? 0;
+        const curIcon = getWeatherIcon(cur.shortForecast || '');
+        bar.innerHTML = `<button type="button" class="weather-btn fh-wx-card-btn" id="weatherToggleBtn">
+          <span class="fh-wx-compact">Eagle Lake: <strong>${cur.temperature}&deg;${cur.temperatureUnit}</strong> (${cur.shortForecast}) &blacktriangledown;</span>
+          <span class="fh-wx-full">
+            <span class="fh-wx-hero-icon">${curIcon}</span>
+            <span class="fh-wx-temp">${cur.temperature}&deg;${cur.temperatureUnit}</span>
+            <span class="fh-wx-meta">
+              <strong>Eagle Lake &middot; ${cur.shortForecast}</strong>
+              <span>${curRain}% precip</span>
+            </span>
+            <span class="fh-wx-caret">&blacktriangledown;</span>
+          </span>
+        </button>`;
         document.getElementById('weatherToggleBtn').onclick = () => document.getElementById('weatherPanel').classList.toggle('open');
         hg.innerHTML = '';
         periods.slice(0, 12).forEach(p => {
