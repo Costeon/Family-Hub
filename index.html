@@ -481,7 +481,7 @@
     function addTimer(label, sec){ timers.push({ id:Date.now()+Math.random(), label, remaining:sec }); renderTimers(); }
     function addCustomTimer(){ const l = document.getElementById('timerLabel').value.trim()||'Timer'; const m = Math.max(1, Number(document.getElementById('timerMins').value)||1); addTimer(l, m*60); }
     function renderTimers(){
-      const el = document.getElementById('timersList'); el.innerHTML = '';
+      const el = document.getElementById('timersList'); if (!el) return; el.innerHTML = '';
       timers.forEach(t => {
         const mins = Math.floor(t.remaining/60), secs = t.remaining%60;
         const div = document.createElement('div'); div.className = 'timer-box';
@@ -724,7 +724,7 @@
     const wireCopyBtn = () => {
       const summary = document.getElementById('fhTonightSummary');
       
-      if (!summary || !editBtn || document.getElementById('fhCopyDinnerBtn')) return;
+      const editBtn = summary ? summary.querySelector('button') : null; if (!summary || !editBtn || document.getElementById('fhCopyDinnerBtn')) return;
 
       const actions = document.createElement('div');
       actions.className = 'fh-summary-actions';
