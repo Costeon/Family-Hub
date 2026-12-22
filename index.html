@@ -1099,9 +1099,11 @@
         const cookEl = document.getElementById('cookSelect');
         const mealEl = document.getElementById('mealInput');
         const statusEl = document.getElementById('statusSelect');
-        if (cookEl) cookEl.value = cookVal === 'Open' ? '' : cookVal;
-        if (mealEl) { mealEl.value = mealVal; mealEl.dataset.dirty = '0'; }
-        if (statusEl) statusEl.value = statusVal;
+        if (typeof selectedDate === 'string' && dateKey === selectedDate) {
+          if (cookEl) cookEl.value = cookVal === 'Open' ? '' : cookVal;
+          if (mealEl) { mealEl.value = mealVal; mealEl.dataset.dirty = '0'; }
+          if (statusEl) statusEl.value = statusVal;
+        }
 
         if (typeof renderCalendar === 'function') renderCalendar();
         window.dispatchEvent(new CustomEvent('fh:dinner-state-updated', { detail: { date: dateKey, record: payload } }));
@@ -1805,21 +1807,26 @@
   })();
 </script>
 <script id="fhTonightHydrateFix">
-  // fhTonightHydrateFixV3
+  // fhTonightHydrateFixV4
   (function() {
-    const getVisibleDate = (overrideDate) => {
-      if (typeof overrideDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(overrideDate)) return overrideDate;
+    const localToday = () => (typeof isoDate === 'function' ? isoDate(new Date()) : new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10));
+
+    const getVisibleDate = () => {
       const labelMatch = (document.getElementById('selectedDateLabel')?.textContent || '').match(/\b(\d{4}-\d{2}-\d{2})\b/);
       if (labelMatch) return labelMatch[1];
       if (typeof selectedDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(selectedDate)) return selectedDate;
-      return new Date().toISOString().slice(0, 10);
+      return localToday();
     };
 
-    const syncTonightBox = (overrideDate) => {
+    const syncTonightBox = () => {
       const box = document.getElementById('fhTonightSummary');
       if (!box) return;
 
-      const dateKey = getVisibleDate(overrideDate);
+      const dateKey = getVisibleDate();
+      if (typeof selectedDate === 'string' && selectedDate !== dateKey) {
+        selectedDate = dateKey;
+      }
+
       const hasDinnersObj = (typeof dinners === 'object' && dinners !== null);
       const synced = /synced/i.test(document.body.textContent || '');
       if (!hasDinnersObj && !synced) return;
@@ -1829,37 +1836,39 @@
       const meal = (rec && typeof rec.meal === 'string') ? rec.meal.trim() : '';
       const status = (rec && rec.status) ? rec.status : 'Planned';
 
+      // Keep hidden inputs aligned with the active day unless user is actively typing
       const cookEl = document.getElementById('cookSelect');
       const mealEl = document.getElementById('mealInput');
       const statusEl = document.getElementById('statusSelect');
-      if (cookEl) cookEl.value = cook === 'Open' ? '' : cook;
-      if (mealEl) { mealEl.value = meal; mealEl.dataset.dirty = '0'; }
-      if (statusEl) statusEl.value = status;
+      if (mealEl && mealEl.dataset.dirty !== '1') {
+        if (cookEl) cookEl.value = cook === 'Open' ? '' : cook;
+        mealEl.value = meal;
+        if (statusEl) statusEl.value = status;
+      }
 
       const mealText = meal || 'No meal planned yet';
       const metaText = `${cook} • ${status} • ${dateKey}`;
       const mealNode = document.getElementById('fhSummaryMeal') || box.querySelector('.fh-summary-meal');
       const metaNode = document.getElementById('fhSummaryMeta') || box.querySelector('.fh-summary-meta');
 
-      if (mealNode) mealNode.textContent = mealText;
-      if (metaNode) metaNode.textContent = metaText;
+      if (mealNode && mealNode.textContent !== mealText) mealNode.textContent = mealText;
+      if (metaNode && metaNode.textContent !== metaText) metaNode.textContent = metaText;
     };
 
-    const scheduleSync = (overrideDate) => {
-      syncTonightBox(overrideDate);
-      setTimeout(() => syncTonightBox(overrideDate), 80);
+    const scheduleSync = () => {
+      syncTonightBox();
+      setTimeout(syncTonightBox, 80);
     };
 
     const start = () => {
       scheduleSync();
 
-      // Watch the visible date label so ANY swipe, arrow, or calendar tap updates the meal
       const labelEl = document.getElementById('selectedDateLabel');
       if (labelEl) {
-        new MutationObserver(() => scheduleSync()).observe(labelEl, { childList: true, characterData: true, subtree: true });
+        new MutationObserver(scheduleSync).observe(labelEl, { childList: true, characterData: true, subtree: true });
       }
 
-      window.addEventListener('fh:dinner-state-updated', (e) => scheduleSync(e?.detail?.date));
+      window.addEventListener('fh:dinner-state-updated', scheduleSync);
       document.addEventListener('click', (e) => {
         if (e.target.closest('#fhPrevDayBtn, #fhNextDayBtn, #todayBtn, .cal-grid .day, #fhModalSaveBtn')) {
           scheduleSync();
@@ -1867,9 +1876,12 @@
       });
       document.addEventListener('touchend', (e) => {
         if (e.target.closest('section[data-tab="tonight"]')) {
-          setTimeout(() => scheduleSync(), 100);
+          setTimeout(syncTonightBox, 100);
         }
       }, { passive: true });
+
+      // Stay ahead of the legacy 1s syncSummary timer
+      setInterval(syncTonightBox, 400);
     };
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
