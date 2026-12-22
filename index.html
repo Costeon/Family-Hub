@@ -1277,20 +1277,25 @@
   })();
 </script>
 <style id="fhNeedsCleanStyle">
-    .fh-need-enhanced, .fh-need-enhanced * { user-select: none !important; -webkit-user-select: none !important; -webkit-touch-callout: none !important; }
-.fh-need-enhanced {
+  .fh-need-enhanced, .fh-need-enhanced * {
+    user-select: none !important;
+    -webkit-user-select: none !important;
+    -webkit-touch-callout: none !important;
+  }
+  .fh-need-enhanced {
     display: flex !important;
     align-items: center !important;
     gap: 10px !important;
-    user-select: none;
-    -webkit-user-select: none;
-    -webkit-touch-callout: none;
     cursor: pointer;
+    background: #FDFBF8 !important;
+    border: 1px solid #E6DDD3 !important;
+    border-radius: 10px !important;
+    color: #2B2623 !important;
   }
   .fh-need-check {
     width: 20px;
     height: 20px;
-    accent-color: #38bdf8;
+    accent-color: #5F8D78;
     flex-shrink: 0;
     cursor: pointer;
     margin: 0;
@@ -1299,6 +1304,7 @@
     flex: 1;
     min-width: 0;
     word-break: break-word;
+    color: #2B2623 !important;
   }
   .fh-need-checked {
     opacity: 0.55;
@@ -1307,9 +1313,9 @@
   .fh-need-trash {
     display: none;
     margin-left: auto;
-    background: transparent;
-    border: 1px solid rgba(248, 113, 113, 0.35);
-    color: #fca5a5;
+    background: #FFF5F5 !important;
+    border: 1px solid #F2B8B5 !important;
+    color: #C53030 !important;
     border-radius: 8px;
     padding: 4px 8px;
     font-size: 0.9rem;
@@ -1317,7 +1323,7 @@
     cursor: pointer;
     flex-shrink: 0;
   }
-  .fh-need-trash:hover { background: rgba(239, 68, 68, 0.18); }
+  .fh-need-trash:hover { background: #FEE2E2 !important; }
   @media (hover: hover) and (pointer: fine) {
     .fh-need-trash { display: inline-flex; align-items: center; justify-content: center; }
   }
@@ -1327,7 +1333,7 @@
     position: fixed;
     inset: 0;
     z-index: 10050;
-    background: rgba(2, 6, 23, 0.72);
+    background: rgba(43, 38, 35, 0.45);
     backdrop-filter: blur(3px);
     align-items: center;
     justify-content: center;
@@ -1337,15 +1343,15 @@
   #fhNeedDeleteCard {
     width: 100%;
     max-width: 320px;
-    background: #0f172a;
-    border: 1px solid rgba(248, 113, 113, 0.4);
+    background: #FFFFFF;
+    border: 1px solid #E6DDD3;
     border-radius: 14px;
     padding: 16px;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 20px 50px rgba(43, 38, 35, 0.22);
     text-align: center;
   }
   #fhNeedDeleteLabel {
-    color: #f8fafc;
+    color: #2B2623;
     font-size: 0.98rem;
     font-weight: 600;
     margin-bottom: 14px;
@@ -1353,11 +1359,11 @@
   }
   .fh-need-del-actions { display: flex; gap: 10px; }
   .fh-need-del-actions button { flex: 1; padding: 9px 12px; border-radius: 9px; font-size: 0.92rem; cursor: pointer; }
-  #fhNeedConfirmDeleteBtn { background: rgba(239, 68, 68, 0.9); border: 1px solid rgba(248, 113, 113, 0.8); color: #fff; font-weight: 600; }
-  #fhNeedCancelDeleteBtn { background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(148, 163, 184, 0.4); color: #e2e8f0; }
+  #fhNeedConfirmDeleteBtn { background: #D94F4F !important; border: 1px solid #D94F4F !important; color: #FFFFFF !important; font-weight: 600; }
+  #fhNeedCancelDeleteBtn { background: #F6EFE7 !important; border: 1px solid #DDD2C6 !important; color: #2B2623 !important; }
 </style>
 <script id="fhNeedsCleanScript">
-  // fhNeedsAutoMatchV2
+  // fhNeedsAutoMatchV3
   (function() {
     let pendingDelBtn = null;
     let pressTimer = null;
@@ -1387,6 +1393,7 @@
     };
 
     const openDeletePopup = (itemText, realDelBtn) => {
+      if (window.getSelection) window.getSelection().removeAllRanges();
       const overlay = ensureDeleteModal();
       pendingDelBtn = realDelBtn;
       document.getElementById('fhNeedDeleteLabel').textContent = `Delete "${itemText}"?`;
@@ -1408,7 +1415,6 @@
       const seenRows = new Set();
 
       actionBtns.forEach((btn) => {
-        // Walk up from button to the row container that also holds the item text
         let row = btn.parentElement;
         while (row && row !== card) {
           const textWithoutBtns = [...row.childNodes]
@@ -1430,7 +1436,6 @@
         if (doneBtn) doneBtn.classList.add('fh-legacy-hidden');
         if (delBtn) delBtn.classList.add('fh-legacy-hidden');
 
-        // Hide wrapper div if it only contained Done/Del buttons
         if (doneBtn && doneBtn.parentElement !== row && doneBtn.parentElement.querySelectorAll('button:not(.fh-legacy-hidden)').length === 0) {
           doneBtn.parentElement.classList.add('fh-legacy-hidden');
         }
@@ -1485,7 +1490,9 @@
 
           const startPress = () => {
             clearTimeout(pressTimer);
-            pressTimer = setTimeout(() => window.getSelection?.()?.removeAllRanges?.(); openDeletePopup(rawText || 'this item', delBtn), 500);
+            pressTimer = setTimeout(() => {
+              openDeletePopup(rawText || 'this item', delBtn);
+            }, 500);
           };
           const cancelPress = () => clearTimeout(pressTimer);
           row.addEventListener('touchstart', startPress, { passive: true });
@@ -1495,7 +1502,7 @@
           row.addEventListener('selectstart', (e) => e.preventDefault());
           row.addEventListener('contextmenu', (e) => {
             e.preventDefault();
-            window.getSelection?.()?.removeAllRanges?.(); openDeletePopup(rawText || 'this item', delBtn);
+            openDeletePopup(rawText || 'this item', delBtn);
           });
         }
       });
