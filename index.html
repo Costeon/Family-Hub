@@ -189,6 +189,25 @@
     .fh-wx-card-btn .fh-wx-compact { display: inline; }
   }
 </style>
+<style id="fhNoticeTodoStyles">
+  .fh-note-controls { display:flex; align-items:center; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
+  .fh-note-mode-btn {
+    padding:4px 10px; border-radius:999px; border:1px solid var(--border, #cbd5e1);
+    background:transparent; color:inherit; font-size:0.8rem; cursor:pointer;
+  }
+  .fh-note-mode-btn.active {
+    background:#0284c7; color:#fff; border-color:#0284c7; font-weight:600;
+  }
+  .fh-note-item { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+  .fh-note-main { display:flex; align-items:flex-start; gap:8px; flex:1; min-width:0; }
+  .fh-note-check { margin-top:3px; cursor:pointer; }
+  .fh-note-text.done { text-decoration:line-through; opacity:0.6; }
+  .fh-note-meta { display:block; font-size:0.74rem; opacity:0.72; margin-top:2px; }
+  .fh-note-badge {
+    font-size:0.68rem; text-transform:uppercase; letter-spacing:0.04em;
+    padding:1px 6px; border-radius:6px; border:1px solid currentColor; opacity:0.75; margin-right:6px;
+  }
+</style>
 </head>
 <body>
   <header>
@@ -269,8 +288,13 @@
       <section class="card" data-tab="notes">
         <h2>Notice Board</h2>
         <div class="row">
-          <input id="noteInput" placeholder="Leave a household note..." style="flex:1" />
+          <input id="noteInput" placeholder="Leave a household note or to-do..." style="flex:1" />
           <button class="primary" type="button" onclick="addNote()">Post</button>
+        </div>
+        <div class="fh-note-controls" id="noteModeBar">
+          <button type="button" class="fh-note-mode-btn active" data-mode="notice" onclick="setNoteMode('notice')">Notice</button>
+          <button type="button" class="fh-note-mode-btn" data-mode="todo" onclick="setNoteMode('todo')">To-Do</button>
+          <span class="muted" style="font-size:0.78rem;margin-left:auto" id="noteModeHint">Posting as Notice</span>
         </div>
         <div class="list" id="notesList"></div>
       </section>
@@ -420,20 +444,65 @@
       });
     }
 
+    let noteMode = 'notice';
+    const NOTE_STATE_KEY = 'fh_notice_todo_state_v1';
+    function loadNoteState(){ try { return JSON.parse(localStorage.getItem(NOTE_STATE_KEY) || '{}'); } catch { return {}; } }
+    function saveNoteState(st){ try { localStorage.setItem(NOTE_STATE_KEY, JSON.stringify(st)); } catch {} }
+    function setNoteMode(mode){
+      noteMode = mode === 'todo' ? 'todo' : 'notice';
+      document.querySelectorAll('#noteModeBar .fh-note-mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === noteMode));
+      const hint = document.getElementById('noteModeHint');
+      if (hint) hint.textContent = noteMode === 'todo' ? 'Posting as To-Do' : 'Posting as Notice';
+      const inp = document.getElementById('noteInput');
+      if (inp) inp.placeholder = noteMode === 'todo' ? 'Add a to-do item...' : 'Leave a household note...';
+    }
+    function formatNoteTime(iso){
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      return d.toLocaleString([], { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' });
+    }
+
     async function addNote(){
       if(!requirePin()) return;
       const inp = document.getElementById('noteInput'); const text = inp.value.trim(); if(!text) return;
+      const mode = noteMode;
       inp.value = '';
-      const [row] = await api('notes', { method:'POST', body: JSON.stringify({ text, color:'amber' }) });
-      if(row){ notes.unshift(row); renderNotes(); }
+      const [row] = await api('notes', { method:'POST', body: JSON.stringify({ text, color: mode === 'todo' ? 'sky' : 'amber' }) });
+      if(row){
+        const st = loadNoteState();
+        st[row.id] = { mode, done:false, created_at: row.created_at || new Date().toISOString() };
+        saveNoteState(st);
+        notes.unshift(row);
+        renderNotes();
+      }
     }
 
     function renderNotes(){
       const el = document.getElementById('notesList'); el.innerHTML = '';
+      const st = loadNoteState();
       notes.forEach(n => {
-        const div = document.createElement('div'); div.className = 'item';
-        div.innerHTML = `<span>${n.text}</span><button type="button">X</button>`;
-        div.querySelector('button').onclick = async () => { if(!requirePin()) return; notes = notes.filter(x=>x.id!==n.id); renderNotes(); await api(`notes?id=eq.${n.id}`, { method:'DELETE' }); };
+        const meta = st[n.id] || { mode: n.color === 'sky' ? 'todo' : 'notice', done:false, created_at: n.created_at };
+        const isTodo = meta.mode === 'todo';
+        const stamp = formatNoteTime(n.created_at || meta.created_at);
+        const div = document.createElement('div'); div.className = 'item fh-note-item';
+        div.innerHTML = `<div class="fh-note-main">${isTodo ? `<input type="checkbox" class="fh-note-check" ${meta.done ? 'checked' : ''} />` : ''}<div><span class="fh-note-badge">${isTodo ? 'To-Do' : 'Notice'}</span><span class="fh-note-text ${meta.done ? 'done' : ''}">${n.text}</span>${stamp ? `<span class="fh-note-meta">Posted ${stamp}</span>` : ''}</div></div><button type="button">X</button>`;
+        const chk = div.querySelector('.fh-note-check');
+        if (chk) {
+          chk.onchange = () => {
+            const cur = loadNoteState();
+            cur[n.id] = { ...meta, done: chk.checked };
+            saveNoteState(cur);
+            renderNotes();
+          };
+        }
+        div.querySelector('button').onclick = async () => {
+          if(!requirePin()) return;
+          notes = notes.filter(x=>x.id!==n.id);
+          const cur = loadNoteState(); delete cur[n.id]; saveNoteState(cur);
+          renderNotes();
+          await api(`notes?id=eq.${n.id}`, { method:'DELETE' });
+        };
         el.appendChild(div);
       });
     }
