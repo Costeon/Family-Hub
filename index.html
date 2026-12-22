@@ -458,9 +458,11 @@
         metaEl.textContent = [rec?.cook || document.getElementById('cookSelect')?.value || 'Open', rec?.status || document.getElementById('statusSelect')?.value || '', selDate].filter(Boolean).join(' \u2022 ');
         dinnerTitle.textContent = selDate ? 'Edit Dinner \u2014 ' + selDate : 'Edit Dinner';
       };
-      const openDinnerModal = () => { syncSummary(); dinnerOverlay.classList.add('open'); };
+      const openDinnerModal = () => { syncSummary(); dinnermodalOpenedAt = Date.now();
+      overlay.classList.add('open'); };
       const closeDinnerModal = () => dinnerOverlay.classList.remove('open');
-      const openToolsModal = () => toolsOverlay.classList.add('open');
+      const openToolsModal = () => toolsmodalOpenedAt = Date.now();
+      overlay.classList.add('open');
       const closeToolsModal = () => toolsOverlay.classList.remove('open');
       document.getElementById('fhDinnerModalClose')?.addEventListener('click', closeDinnerModal);
       dinnerOverlay.addEventListener('click', (e) => { if (e.target === dinnerOverlay) closeDinnerModal(); });
@@ -865,7 +867,8 @@
         titleInput.value = '';
         hrsInput.value = String(hrs);
         minsInput.value = String(mins);
-        overlay.classList.add('open');
+        modalOpenedAt = Date.now();
+      overlay.classList.add('open');
         setTimeout(() => titleInput.focus(), 50);
       };
 
@@ -1368,6 +1371,7 @@
   (function() {
     let pendingDelBtn = null;
     let pressTimer = null;
+    let modalOpenedAt = 0;
 
     const ensureDeleteModal = () => {
       let overlay = document.getElementById('fhNeedDeleteOverlay');
@@ -1384,7 +1388,7 @@
         </div>`;
       document.body.appendChild(overlay);
       const close = () => { overlay.classList.remove('open'); pendingDelBtn = null; };
-      overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+      overlay.addEventListener('click', (e) => { if (e.target === overlay && Date.now() - modalOpenedAt > 350) close(); });
       document.getElementById('fhNeedCancelDeleteBtn').addEventListener('click', close);
       document.getElementById('fhNeedConfirmDeleteBtn').addEventListener('click', () => {
         if (pendingDelBtn) pendingDelBtn.click();
@@ -1398,6 +1402,7 @@
       const overlay = ensureDeleteModal();
       pendingDelBtn = realDelBtn;
       document.getElementById('fhNeedDeleteLabel').textContent = `Delete "${itemText}"?`;
+      modalOpenedAt = Date.now();
       overlay.classList.add('open');
     };
 
