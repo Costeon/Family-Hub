@@ -1,9 +1,13 @@
-﻿import { api, getHouseholdId } from '../db.js';
+import { api, getHouseholdId } from '../db.js';
 import { fhConfirmDelete } from '../ui/confirmModal.js';
 
 const NOTE_META_KEY = 'fh_note_meta_v2';
 const LISTS_KEY = 'fh_todo_lists_v1';
 const SORT_KEY = 'fh_note_sort_v1';
+const NOTICE_REACT_KEY = 'fh_notice_reactions_v1';
+const NOTICE_EMOJIS = ['👍', '❤️', '🔥'];
+function loadNoticeReactions() { try { return JSON.parse(localStorage.getItem(NOTICE_REACT_KEY) || '{}'); } catch { return {}; } }
+function saveNoticeReactions(val) { try { localStorage.setItem(NOTICE_REACT_KEY, JSON.stringify(val)); } catch {} }
 
 let notes = [];
 let activeTab = 'todo'; // 'todo' | 'notice'
@@ -447,6 +451,40 @@ function injectStyles() {
       flex-shrink: 0;
       cursor: pointer;
     }
+    .fh-binder-item.has-reactions {
+      position: relative;
+      padding-bottom: 34px;
+    }
+    .fh-notice-reacts {
+      position: absolute;
+      right: 8px;
+      bottom: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--fh-surface);
+      border: 1px solid var(--fh-border);
+    }
+    .fh-notice-react-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px 6px !important;
+      border-radius: 999px !important;
+      border: 1px solid transparent !important;
+      background: transparent !important;
+      color: var(--fh-text) !important;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      line-height: 1.1;
+    }
+    .fh-notice-react-btn.active {
+      background: var(--fh-accent-soft) !important;
+      border-color: var(--fh-accent) !important;
+    }
   `;
   document.head.appendChild(style);
 }
@@ -455,6 +493,7 @@ function renderItems(items, meta, isTodo) {
   if (!items.length) {
     return `<div class="fh-binder-empty">${isTodo ? 'No to-dos on this card yet.' : 'No notices posted.'}</div>`;
   }
+  const noticeReacts = !isTodo ? loadNoticeReactions() : {};
   return items
     .map((n) => {
       const idStr = String(n.id);
@@ -476,8 +515,15 @@ function renderItems(items, meta, isTodo) {
         `;
       }
 
+      const reactBar = !isTodo
+        ? `<div class="fh-notice-reacts" aria-label="Notice reactions">${NOTICE_EMOJIS.map((emoji) => {
+            const cnt = (noticeReacts[idStr] && noticeReacts[idStr][emoji]) || 0;
+            return `<button type="button" class="fh-notice-react-btn ${cnt > 0 ? 'active' : ''}" data-nreact-id="${idStr}" data-nreact-emoji="${emoji}">${emoji}${cnt > 0 ? `<span>${cnt}</span>` : ''}</button>`;
+          }).join('')}</div>`
+        : '';
+
       return `
-        <div class="fh-binder-item" data-nid="${idStr}">
+        <div class="fh-binder-item ${!isTodo ? 'has-reactions' : ''}" data-nid="${idStr}">
           <div class="fh-binder-main">
             ${isTodo ? `<input type="checkbox" class="fh-binder-check" data-toggle="${idStr}" ${isDone ? 'checked' : ''} />` : ''}
             <div>
@@ -486,6 +532,7 @@ function renderItems(items, meta, isTodo) {
             </div>
           </div>
           <button type="button" class="fh-binder-del" data-del="${idStr}" title="Delete">✕</button>
+          ${reactBar}
         </div>
       `;
     })
@@ -884,6 +931,20 @@ function render() {
       const cur = loadMeta();
       cur[id] = { ...(cur[id] || { mode: 'todo' }), done: chk.checked };
       saveMeta(cur);
+      render();
+    });
+  });
+
+  root.querySelectorAll('[data-nreact-emoji]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.nreactId;
+      const emoji = btn.dataset.nreactEmoji;
+      const cur = loadNoticeReactions();
+      const itemMap = { ...(cur[id] || {}) };
+      itemMap[emoji] = (itemMap[emoji] || 0) + 1;
+      cur[id] = itemMap;
+      saveNoticeReactions(cur);
       render();
     });
   });

@@ -1,0 +1,11 @@
+*.bak
+*.orig
+*.rej
+*.tmp
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+.env
+.env.*

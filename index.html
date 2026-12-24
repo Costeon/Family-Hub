@@ -1152,7 +1152,7 @@
       el.classList.add('visible');
     };
 
-    const stepDinnerDay = (deltaDays) => {
+    
       const labelMatch = (document.getElementById('selectedDateLabel')?.textContent || '').match(/\b(\d{4}-\d{2}-\d{2})\b/);
       const current = parseIso(labelMatch ? labelMatch[1] : (typeof selectedDate === 'string' ? selectedDate : '')) || new Date();
       current.setDate(current.getDate() + deltaDays);

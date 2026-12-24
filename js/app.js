@@ -5,6 +5,7 @@ import { initSettingsModal } from './ui/settingsModal.js';
 import { initNotesModule } from './features/notes.js';
 import { initGroceriesModule } from './features/groceries.js';
 import { initPetsModule } from './features/pets.js';
+import { initCalendarModule } from './features/calendar.js';
 
 function boot() {
   setTheme(state.theme);
@@ -13,6 +14,7 @@ function boot() {
   initNotesModule();
   initGroceriesModule();
   initPetsModule();
+  initCalendarModule();
 }
 
 if (document.readyState === 'loading') {
