@@ -152,8 +152,16 @@ function injectStyles() {
     @media (max-width: 640px) {
       .fh-cal-dow.week-mode { display: none; }
       .fh-cal-grid.week-mode {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        display: flex;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scroll-snap-type: x proximity;
         gap: 8px;
+        padding-bottom: 8px;
+      }
+      .fh-cal-grid.week-mode > * {
+        flex: 0 0 118px;
+        scroll-snap-align: start;
       }
       .fh-cal-grid.month-mode {
         gap: 4px;
