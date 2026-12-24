@@ -1,0 +1,405 @@
+﻿/* =========================================================
+   Family Hub - Unified Theme System (Per-Device)
+   ========================================================= */
+
+html[data-theme="parchment"] {
+  color-scheme: light;
+  --fh-bg: #faf6f0;
+  --fh-surface: #ffffff;
+  --fh-surface-alt: #f6efe7;
+  --fh-border: #e6ddd3;
+  --fh-text: #2b2623;
+  --fh-muted: #6e655e;
+  --fh-accent: #e07a5f;
+  --fh-accent-hover: #cc674c;
+  --fh-accent-text: #ffffff;
+  --fh-accent-soft: #fdf0ec;
+  --fh-active-bg: #f6e7e1;
+  --fh-active-border: #e07a5f;
+  --fh-active-text: #2b2623;
+  --fh-danger: #d94f4f;
+  --fh-danger-hover: #b91c1c;
+  --fh-pulse: #e07a5f;
+  --fh-shadow: 0 10px 28px rgba(43, 38, 35, 0.12);
+
+  --bg: var(--fh-bg);
+  --panel: var(--fh-surface);
+  --card: var(--fh-surface);
+  --text: var(--fh-text);
+  --muted: var(--fh-muted);
+  --accent: var(--fh-accent);
+  --border: var(--fh-border);
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --fh-bg: #0f172a;
+  --fh-surface: #1e293b;
+  --fh-surface-alt: #162033;
+  --fh-border: #334155;
+  --fh-text: #f8fafc;
+  --fh-muted: #94a3b8;
+  --fh-accent: #38bdf8;
+  --fh-accent-hover: #0ea5e9;
+  --fh-accent-text: #062033;
+  --fh-accent-soft: rgba(56, 189, 248, 0.14);
+  --fh-active-bg: #172a45;
+  --fh-active-border: #38bdf8;
+  --fh-active-text: #e0f2fe;
+  --fh-danger: #ef4444;
+  --fh-danger-hover: #dc2626;
+  --fh-pulse: #38bdf8;
+  --fh-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+
+  --bg: var(--fh-bg);
+  --panel: var(--fh-surface);
+  --card: var(--fh-surface-alt);
+  --text: var(--fh-text);
+  --muted: var(--fh-muted);
+  --accent: var(--fh-accent);
+  --border: var(--fh-border);
+}
+
+html[data-theme="shop-light"] {
+  color-scheme: light;
+  --fh-bg: #eef2f6;
+  --fh-surface: #ffffff;
+  --fh-surface-alt: #e2e8f0;
+  --fh-border: #cbd5e1;
+  --fh-text: #0f172a;
+  --fh-muted: #475569;
+  --fh-accent: #2563eb;
+  --fh-accent-hover: #1d4ed8;
+  --fh-accent-text: #ffffff;
+  --fh-accent-soft: rgba(37, 99, 235, 0.12);
+  --fh-active-bg: #dbeafe;
+  --fh-active-border: #2563eb;
+  --fh-active-text: #1e3a8a;
+  --fh-danger: #dc2626;
+  --fh-danger-hover: #b91c1c;
+  --fh-pulse: #2563eb;
+  --fh-shadow: 0 10px 26px rgba(15, 23, 42, 0.1);
+
+  --bg: var(--fh-bg);
+  --panel: var(--fh-surface);
+  --card: var(--fh-surface);
+  --text: var(--fh-text);
+  --muted: var(--fh-muted);
+  --accent: var(--fh-accent);
+  --border: var(--fh-border);
+}
+
+html[data-theme="sage"] {
+  color-scheme: light;
+  --fh-bg: #e9efe9;
+  --fh-surface: #f7faf7;
+  --fh-surface-alt: #dce6dc;
+  --fh-border: #bfd0bf;
+  --fh-text: #1f2e22;
+  --fh-muted: #526656;
+  --fh-accent: #2f7d4a;
+  --fh-accent-hover: #25663b;
+  --fh-accent-text: #ffffff;
+  --fh-accent-soft: rgba(47, 125, 74, 0.14);
+  --fh-active-bg: #d5ebd9;
+  --fh-active-border: #2f7d4a;
+  --fh-active-text: #1b4d2c;
+  --fh-danger: #c53030;
+  --fh-danger-hover: #9b2c2c;
+  --fh-pulse: #2f7d4a;
+  --fh-shadow: 0 10px 26px rgba(31, 46, 34, 0.12);
+
+  --bg: var(--fh-bg);
+  --panel: var(--fh-surface);
+  --card: var(--fh-surface);
+  --text: var(--fh-text);
+  --muted: var(--fh-muted);
+  --accent: var(--fh-accent);
+  --border: var(--fh-border);
+}
+
+/* Base Page, Header & Cards */
+html[data-theme],
+html[data-theme] body {
+  background: var(--fh-bg) !important;
+  color: var(--fh-text) !important;
+}
+
+html[data-theme] header,
+html[data-theme] .topbar,
+html[data-theme] .app-header {
+  background: var(--fh-surface) !important;
+  border-color: var(--fh-border) !important;
+  color: var(--fh-text) !important;
+}
+
+html[data-theme] section,
+html[data-theme] section.card,
+html[data-theme] .card {
+  background: var(--fh-surface) !important;
+  border-color: var(--fh-border) !important;
+  color: var(--fh-text) !important;
+}
+
+html[data-theme] h1,
+html[data-theme] h2,
+html[data-theme] h3,
+html[data-theme] strong {
+  color: var(--fh-text) !important;
+}
+
+html[data-theme] .muted,
+html[data-theme] small,
+html[data-theme] label,
+html[data-theme] #selectedDateLabel {
+  color: var(--fh-muted) !important;
+}
+
+/* Inputs, Selects, Buttons, Checkboxes */
+html[data-theme] input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme] select,
+html[data-theme] textarea,
+html[data-theme] button,
+html[data-theme] .pill,
+html[data-theme] .item,
+html[data-theme] .timer-box {
+  background: var(--fh-surface-alt) !important;
+  color: var(--fh-text) !important;
+  border-color: var(--fh-border) !important;
+}
+
+html[data-theme] input[type="checkbox"],
+html[data-theme] input[type="radio"] {
+  accent-color: var(--fh-accent) !important;
+  background: transparent !important;
+}
+
+html[data-theme] input::placeholder,
+html[data-theme] textarea::placeholder {
+  color: var(--fh-muted) !important;
+}
+
+html[data-theme] button.primary,
+html[data-theme] #fhModalSaveBtn,
+html[data-theme] #fhLayoutToolbar button.active,
+html[data-theme] section[data-tab="notes"] .fh-note-mode-btn.active,
+html[data-theme] section[data-tab="groceries"] .fh-groc-select-btn.active {
+  background: var(--fh-accent) !important;
+  border-color: var(--fh-accent) !important;
+  color: var(--fh-accent-text) !important;
+}
+
+html[data-theme] .weather-btn {
+  background: transparent !important;
+}
+
+/* Calendar Tiles */
+html[data-theme] .cal-grid .day,
+html[data-theme] #calendarGrid .day {
+  background: var(--fh-surface-alt) !important;
+  border-color: var(--fh-border) !important;
+  color: var(--fh-text) !important;
+}
+
+html[data-theme] .cal-grid .day.selected,
+html[data-theme] .cal-grid .day.active,
+html[data-theme] #calendarGrid .day.today,
+html[data-theme] #calendarGrid .day.selected {
+  background: var(--fh-accent-soft) !important;
+  border: 2px solid var(--fh-accent) !important;
+  color: var(--fh-text) !important;
+}
+
+/* Tonight's Dinner & Who's Home Pills */
+html[data-theme] #fhTonightSummary {
+  background: var(--fh-surface-alt) !important;
+  border-color: var(--fh-border) !important;
+}
+html[data-theme] #fhTonightSummary .fh-summary-meal { color: var(--fh-text) !important; }
+html[data-theme] #fhTonightSummary .fh-summary-meta { color: var(--fh-muted) !important; }
+
+html[data-theme] #headcountBar button {
+  background: var(--fh-surface-alt) !important;
+  border-color: var(--fh-border) !important;
+  color: var(--fh-muted) !important;
+}
+html[data-theme] #headcountBar button.home,
+html[data-theme] #headcountBar button.active,
+html[data-theme] #headcountBar button[data-status="Home"] {
+  background: var(--fh-active-bg) !important;
+  border-color: var(--fh-active-border) !important;
+  color: var(--fh-active-text) !important;
+}
+
+/* Pet Center */
+html[data-theme] #fhPetCenterCard {
+  background: var(--fh-surface) !important;
+  border-color: var(--fh-border) !important;
+  color: var(--fh-text) !important;
+}
+html[data-theme] .fh-pet-subhead,
+html[data-theme] .fh-pet-meta {
+  color: var(--fh-muted) !important;
+}
+html[data-theme] .fh-pet-row {
+  background: var(--fh-surface-alt) !important;
+  border-color: var(--fh-border) !important;
+}
+html[data-theme] .fh-pet-row.locked {
+  background: var(--fh-active-bg) !important;
+  border-color: var(--fh-active-border) !important;
+}
+html[data-theme] .fh-pet-label {
+  color: var(--fh-text) !important;
+}
+html[data-theme] .fh-pet-row.locked .fh-pet-meta {
+  color: var(--fh-active-text) !important;
+}
+
+/* Notice Board & To-Dos */
+html[data-theme] section[data-tab="notes"] #notesList .item.fh-note-item {
+  background: var(--fh-surface-alt) !important;
+  border-color: var(--fh-border) !important;
+  color: var(--fh-text) !important;
+}
+html[data-theme] section[data-tab="notes"] .fh-note-text { color: var(--fh-text) !important; }
+html[data-theme] section[data-tab="notes"] .fh-note-meta { color: var(--fh-muted) !important; }
+html[data-theme] section[data-tab="notes"] .fh-note-badge,
+html[data-theme] section[data-tab="notes"] #notesList .item.fh-note-item > button {
+  background: var(--fh-surface) !important;
+  border-color: var(--fh-border) !important;
+  color: var(--fh-muted) !important;
+}
+
+/* Running Low / Groceries */
+html[data-theme] .fh-need-enhanced,
+html[data-theme] section[data-tab="groceries"] .fh-groc-bulk-row,
+html[data-theme] section[data-tab="groceries"] .fh-groc-bulk-bar {
+  background: var(--fh-surface-alt) !important;
+  border-color: var(--fh-border) !important;
+  color: var(--fh-text) !important;
+}
+html[data-theme] .fh-need-text {
+  color: var(--fh-text) !important;
+}
+html[data-theme] .fh-need-trash {
+  background: var(--fh-surface) !important;
+  border-color: var(--fh-border) !important;
+  color: var(--fh-danger) !important;
+}
+html[data-theme] section[data-tab="groceries"] .fh-groc-select-btn,
+html[data-theme] section[data-tab="groceries"] .fh-groc-mini-btn {
+  background: var(--fh-surface-alt) !important;
+  border-color: var(--fh-border) !important;
+  color: var(--fh-text) !important;
+}
+html[data-theme] section[data-tab="groceries"] .fh-groc-bulk-row.selected {
+  background: var(--fh-accent-soft) !important;
+  border-color: var(--fh-accent) !important;
+}
+
+/* Recipes Card & Modal */
+html[data-theme] #fhRecipesCard .fh-rec-cat-btn,
+html[data-theme] #fhRecipesCard .fh-rec-item,
+html[data-theme] #fhRecModal .fh-rec-check-row,
+html[data-theme] #fhRecModal .fh-rec-step-card,
+html[data-theme] #fhRecModal .fh-rec-notes-box,
+html[data-theme] #fhRecModal .fh-rec-nut-box {
+  background: var(--fh-surface-alt) !important;
+  border-color: var(--fh-border) !important;
+  color: var(--fh-text) !important;
+}
+html[data-theme] #fhRecipesCard .fh-rec-count,
+html[data-theme] #fhRecModal .fh-rec-time-pill,
+html[data-theme] #fhRecModal .fh-rec-nut-pill {
+  background: var(--fh-surface) !important;
+  border-color: var(--fh-border) !important;
+  color: var(--fh-muted) !important;
+}
+
+/* Alerts Button & Layout Toolbar */
+html[data-theme] #fhAlertsBtn,
+html[data-theme] #fhLayoutToolbar button {
+  background: var(--fh-surface-alt) !important;
+  border-color: var(--fh-border) !important;
+  color: var(--fh-text) !important;
+}
+html[data-theme] #fhAlertsBtn.is-on {
+  background: var(--fh-active-bg) !important;
+  border-color: var(--fh-active-border) !important;
+  color: var(--fh-active-text) !important;
+}
+
+/* Bottom Navigation Bar */
+html[data-theme] nav,
+html[data-theme] .bottom-nav,
+html[data-theme] footer {
+  background: var(--fh-surface) !important;
+  border-top-color: var(--fh-border) !important;
+}
+html[data-theme] nav button,
+html[data-theme] .bottom-nav button {
+  background: transparent !important;
+  border: none !important;
+  color: var(--fh-muted) !important;
+}
+html[data-theme] nav button.active,
+html[data-theme] .bottom-nav button.active {
+  color: var(--fh-accent) !important;
+}
+
+/* All Modals */
+html[data-theme] .fh-modal-card,
+html[data-theme] #fhDayEditorCard,
+html[data-theme] #fhNeedDeleteCard,
+html[data-theme] #fhRecModal,
+html[data-theme] #fhPushModal,
+html[data-theme] #fhTimerModal,
+html[data-theme] .weather-panel {
+  background: var(--fh-surface) !important;
+  border-color: var(--fh-border) !important;
+  color: var(--fh-text) !important;
+}
+
+/* Slow-Flashing Tab Pulse */
+@keyframes fhSlowPulse {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  50% { box-shadow: 0 0 0 4px var(--fh-pulse); }
+}
+.fh-tab-pulse {
+  animation: fhSlowPulse 2.4s ease-in-out infinite;
+}
+
+/* Shared "Delete?" Confirmation Modal */
+#fhConfirmBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(3px);
+}
+#fhConfirmBackdrop.open { display: flex; }
+#fhConfirmDialog {
+  width: 100%;
+  max-width: 340px;
+  background: var(--fh-surface, #ffffff);
+  color: var(--fh-text, #111827);
+  border: 1px solid var(--fh-border, #d1d5db);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: var(--fh-shadow, 0 12px 32px rgba(0, 0, 0, 0.25));
+}
+#fhConfirmTitle { margin: 0 0 8px; font-size: 1.15rem; font-weight: 700; }
+#fhConfirmMessage { margin: 0 0 18px; font-size: 0.94rem; line-height: 1.45; color: var(--fh-muted, #4b5563); }
+.fh-confirm-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.fh-confirm-btn { border-radius: 10px; padding: 9px 16px; font-size: 0.92rem; font-weight: 600; cursor: pointer; }
+.fh-confirm-btn.danger {
+  border-color: transparent !important;
+  background: var(--fh-danger, #dc2626) !important;
+  color: #ffffff !important;
+}
+.fh-confirm-btn.danger:hover { background: var(--fh-danger-hover, #b91c1c) !important; }
