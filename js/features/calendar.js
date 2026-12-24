@@ -539,6 +539,15 @@ function renderCalendar() {
     renderCalendar();
   });
 
+  if (calMode === 'week') {
+    const gridEl = root.querySelector('.fh-cal-grid.week-mode');
+    const selEl = gridEl && gridEl.querySelector(`[data-cal-date="${selectedDate}"]`);
+    if (gridEl && selEl && gridEl.scrollWidth > gridEl.clientWidth) {
+      const gRect = gridEl.getBoundingClientRect();
+      const sRect = selEl.getBoundingClientRect();
+      gridEl.scrollLeft += (sRect.left - gRect.left) - (gridEl.clientWidth - sRect.width) / 2;
+    }
+  }
   root.querySelectorAll('[data-cal-date]').forEach((btn) => {
     btn.addEventListener('click', () => {
       selectedDate = btn.dataset.calDate;
