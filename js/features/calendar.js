@@ -82,6 +82,23 @@ function formatReadableDate(iso) {
   }
 }
 
+function getActivePerson() {
+  const fromState = window.fhState?.activeProfile || window.state?.activeProfile || '';
+  if (fromState) return String(fromState).trim();
+  const chip = document.querySelector('[data-active-profile], .fh-profile-active, #activeProfileLabel');
+  const txt = (chip?.dataset?.activeProfile || chip?.textContent || '').replace(/^.*?([^\s]+)$/, '$1').trim();
+  return PEOPLE.includes(txt) ? txt : 'Dad';
+}
+
+function notifyHouseholdStatus(person, nextStatus, actor) {
+  window.dispatchEvent(new CustomEvent('fh:status-changed', {
+    detail: { person, status: nextStatus, updated_by: actor, updated_at: new Date().toISOString() }
+  }));
+  if (typeof window.fhPushStatusNotification === 'function') {
+    window.fhPushStatusNotification({ person, status: nextStatus, updated_by: actor });
+  }
+}
+
 function injectStyles() {
   if (document.getElementById('fhCalendarModuleStyles')) return;
   const style = document.createElement('style');
@@ -272,10 +289,19 @@ function injectStyles() {
     }
     .fh-dinner-trigger {
       padding: 5px 11px !important;
-      border-radius: 999px !important;
-      font-size: 0.84rem;
+      border-radius: 10px !important;
+      border: 1px solid var(--fh-border) !important;
+      background: var(--fh-accent-soft) !important;
+      color: var(--fh-accent) !important;
+      font-size: 0.86rem;
       font-weight: 700;
       cursor: pointer;
+      line-height: 1.1;
+    }
+    .fh-dinner-trigger.is-open {
+      background: var(--fh-accent) !important;
+      color: var(--fh-accent-text) !important;
+      border-color: var(--fh-accent) !important;
     }
     .fh-dinner-summary {
       padding: 12px 14px;
@@ -353,6 +379,15 @@ function injectStyles() {
       border-color: var(--fh-accent) !important;
       color: var(--fh-text) !important;
     }
+    .fh-chip-btn.is-locked,
+.fh-chip-btn.is-home,
+.fh-chip-btn.is-late {
+  opacity: 1 !important;
+  cursor: pointer !important;
+  background: var(--fh-accent-soft) !important;
+  border-color: var(--fh-border) !important;
+  color: var(--fh-text) !important;
+}
   `;
   document.head.appendChild(style);
 }
@@ -555,7 +590,7 @@ function renderDinner() {
           <button type="button" class="fh-dinner-step-btn" id="fhHeaderNextDay" title="Next day">&gt;</button>
         </div>
       </div>
-      <button type="button" class="fh-dinner-trigger primary" id="fhToggleDinnerEditor" title="${hasDinner ? 'Edit dinner' : 'Add dinner'}">
+      <button type="button" class="fh-dinner-trigger ${editorOpen ? 'is-open' : ''}" id="fhToggleDinnerEditor" title="${hasDinner ? 'Edit dinner' : 'Add dinner'}">
         ${editorOpen ? 'Close' : hasDinner ? '✏️' : '+'}
       </button>
     </div>
@@ -570,9 +605,17 @@ function renderDinner() {
     <div class="fh-dinner-sub">Household Status</div>
     <div class="fh-chip-row">
       ${PEOPLE.map((p) => {
+        const activePerson = getActivePerson();
+        const canEdit = p === activePerson;
         const st = statuses[p] || 'Home';
-        const cls = st === 'Home' ? 'is-home' : st === 'Running Late' ? 'is-late' : '';
-        return `<button type="button" class="fh-chip-btn ${cls}" data-person="${p}" title="Tap to cycle Home / Out / Running Late">${p}: ${esc(st)}</button>`;
+        const cls = [
+          st === 'Home' ? 'is-home' : st === 'Running Late' ? 'is-late' : '',
+          canEdit ? '' : 'is-locked'
+        ].filter(Boolean).join(' ');
+        const tip = canEdit
+          ? 'Tap to cycle Home / Out / Running Late'
+          : `Only ${p} can change this status (switch profile to ${p})`;
+        return `<button type="button" class="fh-chip-btn ${cls}" data-person="${p}" data-owner-locked="${!canEdit}" title="${esc(tip)}">${p}: ${esc(st)}</button>`;
       }).join('')}
     </div>
   `;
@@ -638,16 +681,20 @@ function renderDinner() {
   root.querySelectorAll('[data-person]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const person = btn.dataset.person;
+      const activePerson = getActivePerson();
+      if (person !== activePerson) return;
       const cur = statuses[person] || 'Home';
       const idx = HEADCOUNT_STATES.indexOf(cur);
       const nextStatus = HEADCOUNT_STATES[(idx + 1) % HEADCOUNT_STATES.length];
+      const stampedAt = new Date().toISOString();
       statuses[person] = nextStatus;
       renderDinner();
+      notifyHouseholdStatus(person, nextStatus, activePerson);
       try {
         await api('household_status?on_conflict=person', {
           method: 'POST',
           headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
-          body: JSON.stringify({ person, status: nextStatus, updated_at: new Date().toISOString() })
+          body: JSON.stringify({ person, status: nextStatus, updated_by: activePerson, updated_at: stampedAt })
         });
       } catch (err) {
         console.warn('Could not update status:', err);
@@ -674,6 +721,26 @@ async function fetchCalendarData() {
     console.warn('Could not load calendar data:', err);
   }
 }
+
+function ensureStatusToast() {
+  let el = document.getElementById('fhStatusToast');
+  if (el) return el;
+  el = document.createElement('div');
+  el.id = 'fhStatusToast';
+  el.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:10000;padding:10px 14px;border-radius:12px;background:var(--fh-surface);color:var(--fh-text);border:1px solid var(--fh-accent);box-shadow:0 8px 24px rgba(0,0,0,0.2);font-size:0.86rem;font-weight:700;display:none;';
+  document.body.appendChild(el);
+  return el;
+}
+
+window.addEventListener('fh:status-changed', (e) => {
+  const { person, status, updated_by } = e.detail || {};
+  if (!person || !status) return;
+  const el = ensureStatusToast();
+  el.textContent = `🔔 ${person} is now ${status} (by ${updated_by || person})`;
+  el.style.display = 'block';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.display = 'none'; }, 3600);
+});
 
 export function initCalendarModule() {
   window.renderCalendar = () => {};

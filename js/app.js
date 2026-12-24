@@ -1,3 +1,11 @@
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch((err) => {
+      console.warn('Service worker registration failed:', err);
+    });
+  });
+}
+
 import { state, setTheme } from './state.js';
 import './ui/confirmModal.js';
 import { initProfileSwitcher } from './ui/profileSwitcher.js';
@@ -6,6 +14,7 @@ import { initNotesModule } from './features/notes.js';
 import { initGroceriesModule } from './features/groceries.js';
 import { initPetsModule } from './features/pets.js';
 import { initCalendarModule } from './features/calendar.js';
+import { initRecipesModule } from './features/recipes.js';
 
 function boot() {
   setTheme(state.theme);
@@ -15,6 +24,7 @@ function boot() {
   initGroceriesModule();
   initPetsModule();
   initCalendarModule();
+  initRecipesModule();
 }
 
 if (document.readyState === 'loading') {
