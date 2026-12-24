@@ -1,0 +1,862 @@
+﻿import { api, getHouseholdId } from '../db.js';
+import { fhConfirmDelete } from '../ui/confirmModal.js';
+
+const NOTE_META_KEY = 'fh_note_meta_v2';
+const LISTS_KEY = 'fh_todo_lists_v1';
+const SORT_KEY = 'fh_note_sort_v1';
+
+let notes = [];
+let activeTab = 'todo'; // 'todo' | 'notice'
+let lists = loadLists();
+let activeListId = lists[0]?.id || 'main';
+let sortPrefs = loadSortPrefs();
+let editingTitle = false;
+let addingList = false;
+let selectMode = false;
+let selectedIds = new Set();
+
+function loadLists() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LISTS_KEY) || 'null');
+    if (Array.isArray(raw) && raw.length) return raw;
+  } catch {}
+  return [{ id: 'main', title: 'To-Do' }];
+}
+
+function saveLists() {
+  try {
+    localStorage.setItem(LISTS_KEY, JSON.stringify(lists));
+  } catch {}
+}
+
+function loadSortPrefs() {
+  try {
+    return JSON.parse(localStorage.getItem(SORT_KEY) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+function saveSortPrefs() {
+  try {
+    localStorage.setItem(SORT_KEY, JSON.stringify(sortPrefs));
+  } catch {}
+}
+
+function getSortKey() {
+  return activeTab === 'notice' ? 'notice' : activeListId;
+}
+
+function getSortDir() {
+  return sortPrefs[getSortKey()] === 'oldest' ? 'oldest' : 'newest';
+}
+
+function loadMeta() {
+  try {
+    return JSON.parse(localStorage.getItem(NOTE_META_KEY) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+function saveMeta(meta) {
+  try {
+    localStorage.setItem(NOTE_META_KEY, JSON.stringify(meta));
+  } catch {}
+}
+
+function getItemListId(n, meta) {
+  if (typeof n.color === 'string' && n.color.startsWith('todo:')) {
+    return n.color.slice(5);
+  }
+  if (meta[n.id] && meta[n.id].mode) {
+    return meta[n.id].mode === 'todo' ? 'main' : null;
+  }
+  return n.color === 'sky' ? 'main' : null;
+}
+
+function formatStamp(iso) {
+  if (!iso) return '';
+  try {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  } catch {
+    return '';
+  }
+}
+
+function esc(str) {
+  return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+}
+
+function resetSelect() {
+  selectMode = false;
+  selectedIds.clear();
+}
+
+async function deleteByIds(ids) {
+  const idSet = new Set(ids.map(String));
+  await Promise.all(
+    Array.from(idSet).map((id) =>
+      api(`notes?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {})
+    )
+  );
+  notes = notes.filter((x) => !idSet.has(String(x.id)));
+  const cur = loadMeta();
+  idSet.forEach((id) => delete cur[id]);
+  saveMeta(cur);
+  resetSelect();
+  render();
+}
+
+function injectStyles() {
+  if (document.getElementById('fhNotesModuleStyles')) return;
+  const style = document.createElement('style');
+  style.id = 'fhNotesModuleStyles';
+  style.textContent = `
+    section[data-tab="notes"] #notesList { display: none !important; }
+    .fh-binder-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .fh-binder-tab {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--fh-border);
+      background: var(--fh-surface-alt);
+      color: var(--fh-muted);
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .fh-binder-tab.active {
+      background: var(--fh-accent) !important;
+      border-color: var(--fh-accent) !important;
+      color: var(--fh-accent-text) !important;
+    }
+    .fh-binder-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 6px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: var(--fh-surface);
+      color: var(--fh-text);
+      border: 1px solid var(--fh-border);
+    }
+    .fh-binder-tab.active .fh-binder-count {
+      background: rgba(255, 255, 255, 0.22);
+      color: var(--fh-accent-text);
+      border-color: transparent;
+    }
+
+    /* Binder Layout with Side File Tabs */
+    .fh-binder-shell {
+      display: flex;
+      align-items: stretch;
+      gap: 0;
+    }
+    .fh-binder-page {
+      flex: 1;
+      min-width: 0;
+      padding: 12px;
+      border-radius: 14px 0 14px 14px;
+      border: 1px solid var(--fh-border);
+      background: var(--fh-surface);
+    }
+    .fh-file-rail {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-top: 6px;
+      margin-left: -1px;
+      flex-shrink: 0;
+    }
+    .fh-file-tab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      width: 36px;
+      min-height: 68px;
+      padding: 10px 4px !important;
+      border-radius: 0 10px 10px 0 !important;
+      border: 1px solid var(--fh-border) !important;
+      border-left: none !important;
+      background: var(--fh-surface-alt) !important;
+      color: var(--fh-muted) !important;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .fh-file-tab-label {
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      max-height: 92px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .fh-file-tab.active {
+      background: var(--fh-accent) !important;
+      border-color: var(--fh-accent) !important;
+      color: var(--fh-accent-text) !important;
+      width: 40px;
+    }
+    .fh-file-tab-badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      opacity: 0.9;
+    }
+    .fh-file-tab-add {
+      min-height: 38px;
+      font-size: 1.1rem;
+      line-height: 1;
+    }
+
+    .fh-card-titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .fh-card-title-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+    .fh-card-title-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .fh-card-title-text {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--fh-text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .fh-icon-btn {
+      padding: 4px 8px !important;
+      border-radius: 8px !important;
+      font-size: 0.8rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .fh-pill-btn {
+      padding: 4px 11px !important;
+      border-radius: 999px !important;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .fh-pill-btn.active {
+      background: var(--fh-accent) !important;
+      border-color: var(--fh-accent) !important;
+      color: var(--fh-accent-text) !important;
+    }
+    .fh-bulk-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      border-radius: 10px;
+      background: var(--fh-surface-alt);
+      border: 1px solid var(--fh-border);
+      font-size: 0.82rem;
+    }
+    .fh-bulk-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      color: var(--fh-muted);
+      font-weight: 600;
+    }
+    .fh-danger-btn {
+      padding: 5px 12px !important;
+      border-radius: 999px !important;
+      border-color: transparent !important;
+      background: var(--fh-danger, #dc2626) !important;
+      color: #ffffff !important;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .fh-danger-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    .fh-inline-bar {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .fh-inline-bar input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .fh-binder-form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .fh-binder-form input {
+      flex: 1;
+      min-width: 0;
+    }
+    .fh-binder-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .fh-binder-empty {
+      padding: 14px;
+      text-align: center;
+      border-radius: 12px;
+      border: 1px dashed var(--fh-border);
+      color: var(--fh-muted);
+      font-size: 0.88rem;
+    }
+    .fh-binder-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--fh-surface-alt);
+      border: 1px solid var(--fh-border);
+      color: var(--fh-text);
+    }
+    .fh-binder-item.is-selected {
+      background: var(--fh-accent-soft) !important;
+      border-color: var(--fh-accent) !important;
+    }
+    .fh-binder-item.selectable {
+      cursor: pointer;
+    }
+    .fh-binder-main {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      flex: 1;
+      min-width: 0;
+    }
+    .fh-binder-check {
+      width: 19px;
+      height: 19px;
+      margin-top: 2px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .fh-binder-text {
+      font-size: 0.94rem;
+      font-weight: 500;
+      word-break: break-word;
+      color: var(--fh-text);
+    }
+    .fh-binder-text.done {
+      text-decoration: line-through;
+      color: var(--fh-muted);
+      opacity: 0.7;
+    }
+    .fh-binder-meta {
+      display: block;
+      font-size: 0.74rem;
+      color: var(--fh-muted);
+      margin-top: 3px;
+    }
+    .fh-binder-del {
+      padding: 5px 10px !important;
+      border-radius: 8px !important;
+      font-size: 0.82rem;
+      font-weight: 700;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+function renderItems(items, meta, isTodo) {
+  if (!items.length) {
+    return `<div class="fh-binder-empty">${isTodo ? 'No to-dos on this card yet.' : 'No notices posted.'}</div>`;
+  }
+  return items
+    .map((n) => {
+      const idStr = String(n.id);
+      const isDone = !!(meta[n.id] && meta[n.id].done);
+      const isSel = selectedIds.has(idStr);
+      const stamp = formatStamp(n.created_at);
+
+      if (selectMode) {
+        return `
+          <div class="fh-binder-item selectable ${isSel ? 'is-selected' : ''}" data-sel-row="${idStr}">
+            <div class="fh-binder-main">
+              <input type="checkbox" class="fh-binder-check" data-sel-chk="${idStr}" ${isSel ? 'checked' : ''} />
+              <div>
+                <div class="fh-binder-text ${isDone ? 'done' : ''}">${esc(n.text)}</div>
+                ${stamp ? `<span class="fh-binder-meta">Posted ${stamp}</span>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="fh-binder-item" data-nid="${idStr}">
+          <div class="fh-binder-main">
+            ${isTodo ? `<input type="checkbox" class="fh-binder-check" data-toggle="${idStr}" ${isDone ? 'checked' : ''} />` : ''}
+            <div>
+              <div class="fh-binder-text ${isDone ? 'done' : ''}">${esc(n.text)}</div>
+              ${stamp ? `<span class="fh-binder-meta">Posted ${stamp}</span>` : ''}
+            </div>
+          </div>
+          <button type="button" class="fh-binder-del" data-del="${idStr}" title="Delete">✕</button>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function renderBulkBar(items, meta, isTodo) {
+  if (selectMode) {
+    const selCount = items.filter((n) => selectedIds.has(String(n.id))).length;
+    const doneCount = isTodo ? items.filter((n) => meta[n.id] && meta[n.id].done).length : 0;
+    return `
+      <div class="fh-bulk-bar">
+        <div class="fh-bulk-left">
+          <button type="button" class="fh-pill-btn" id="fhSelAllBtn">All</button>
+          ${isTodo && doneCount > 0 ? `<button type="button" class="fh-pill-btn" id="fhSelDoneBtn">Done (${doneCount})</button>` : ''}
+          <button type="button" class="fh-pill-btn" id="fhSelNoneBtn">Clear</button>
+        </div>
+        <button type="button" class="fh-danger-btn" id="fhBulkDelBtn" ${selCount === 0 ? 'disabled' : ''}>
+          Delete (${selCount})
+        </button>
+      </div>
+    `;
+  }
+
+  if (isTodo) {
+    const doneCount = items.filter((n) => meta[n.id] && meta[n.id].done).length;
+    if (doneCount > 0) {
+      return `
+        <div class="fh-bulk-bar">
+          <div class="fh-bulk-left">${doneCount} completed</div>
+          <button type="button" class="fh-danger-btn" id="fhClearDoneBtn">Clear Completed (${doneCount})</button>
+        </div>
+      `;
+    }
+  }
+  return '';
+}
+
+function render() {
+  const root = document.getElementById('fhNotesModuleRoot');
+  if (!root) return;
+
+  const meta = loadMeta();
+  const allTodos = notes.filter((n) => getItemListId(n, meta) !== null);
+  const noticeItems = notes.filter((n) => getItemListId(n, meta) === null);
+
+  const openTodoCount = allTodos.filter((n) => !(meta[n.id] && meta[n.id].done)).length;
+  const noticeCount = noticeItems.length;
+
+  const todoPulse = openTodoCount > 0 && activeTab !== 'todo' ? 'fh-tab-pulse' : '';
+  const noticePulse = noticeCount > 0 && activeTab !== 'notice' ? 'fh-tab-pulse' : '';
+
+  if (!lists.some((l) => l.id === activeListId)) {
+    activeListId = lists[0]?.id || 'main';
+  }
+  const currentList = lists.find((l) => l.id === activeListId) || lists[0];
+  const baseItems = activeTab === 'notice'
+    ? noticeItems
+    : allTodos.filter((n) => getItemListId(n, meta) === currentList.id);
+
+  const sortDir = getSortDir();
+  const visibleItems = sortDir === 'oldest' ? [...baseItems].reverse() : baseItems;
+  const sortLabel = sortDir === 'oldest' ? '↑ Oldest' : '↓ Newest';
+
+  let bodyHtml = '';
+
+  if (activeTab === 'notice') {
+    bodyHtml = `
+      <div class="fh-card-titlebar">
+        <div class="fh-card-title-left">
+          <h3 class="fh-card-title-text">Family Notices</h3>
+        </div>
+        <div class="fh-card-title-actions">
+          ${visibleItems.length > 1 ? `<button type="button" class="fh-pill-btn" id="fhSortToggleBtn" title="Flip list order">${sortLabel}</button>` : ''}
+          ${visibleItems.length > 0 ? `<button type="button" class="fh-pill-btn ${selectMode ? 'active' : ''}" id="fhToggleSelectBtn">${selectMode ? 'Done' : 'Select'}</button>` : ''}
+        </div>
+      </div>
+      ${renderBulkBar(visibleItems, meta, false)}
+      <form class="fh-binder-form" id="fhBinderForm">
+        <input type="text" id="fhBinderInput" placeholder="Post a family notice..." autocomplete="off" />
+        <button type="submit" class="primary">Post</button>
+      </form>
+      <div class="fh-binder-list">${renderItems(visibleItems, meta, false)}</div>
+    `;
+  } else {
+    const railTabs = lists
+      .map((l) => {
+        const count = allTodos.filter((n) => getItemListId(n, meta) === l.id && !(meta[n.id] && meta[n.id].done)).length;
+        const isAct = l.id === currentList.id;
+        const pulse = !isAct && count > 0 ? 'fh-tab-pulse' : '';
+        return `
+          <button type="button" class="fh-file-tab ${isAct ? 'active' : ''} ${pulse}" data-pick-list="${esc(l.id)}" title="${esc(l.title)}">
+            <span class="fh-file-tab-label">${esc(l.title)}</span>
+            ${count > 0 ? `<span class="fh-file-tab-badge">${count}</span>` : ''}
+          </button>
+        `;
+      })
+      .join('');
+
+    const titleBarHtml = editingTitle
+      ? `
+        <form class="fh-inline-bar" id="fhRenameListForm">
+          <input type="text" id="fhRenameListInput" value="${esc(currentList.title)}" placeholder="Card title (default: To-Do)" maxlength="28" autocomplete="off" />
+          <button type="submit" class="primary">Save</button>
+          <button type="button" id="fhCancelRenameBtn">Cancel</button>
+        </form>
+      `
+      : `
+        <div class="fh-card-titlebar">
+          <div class="fh-card-title-left">
+            <h3 class="fh-card-title-text">${esc(currentList.title)}</h3>
+            <button type="button" class="fh-icon-btn" id="fhEditTitleBtn" title="Rename this card">✏️</button>
+          </div>
+          <div class="fh-card-title-actions">
+            ${visibleItems.length > 1 ? `<button type="button" class="fh-pill-btn" id="fhSortToggleBtn" title="Flip list order">${sortLabel}</button>` : ''}
+            ${visibleItems.length > 0 ? `<button type="button" class="fh-pill-btn ${selectMode ? 'active' : ''}" id="fhToggleSelectBtn">${selectMode ? 'Done' : 'Select'}</button>` : ''}
+            ${currentList.id !== 'main' ? `<button type="button" class="fh-icon-btn" id="fhDeleteListBtn" title="Delete this To-Do card">🗑️</button>` : ''}
+          </div>
+        </div>
+      `;
+
+    const addListHtml = addingList
+      ? `
+        <form class="fh-inline-bar" id="fhAddListForm">
+          <input type="text" id="fhNewListInput" placeholder="New To-Do card name (e.g. Chores)..." maxlength="28" autocomplete="off" required />
+          <button type="submit" class="primary">Add</button>
+          <button type="button" id="fhCancelAddListBtn">Cancel</button>
+        </form>
+      `
+      : '';
+
+    bodyHtml = `
+      <div class="fh-binder-shell">
+        <div class="fh-binder-page">
+          ${addListHtml}
+          ${titleBarHtml}
+          ${renderBulkBar(visibleItems, meta, true)}
+          <form class="fh-binder-form" id="fhBinderForm">
+            <input type="text" id="fhBinderInput" placeholder="Add to ${esc(currentList.title)}..." autocomplete="off" />
+            <button type="submit" class="primary">Post</button>
+          </form>
+          <div class="fh-binder-list">${renderItems(visibleItems, meta, true)}</div>
+        </div>
+        <div class="fh-file-rail" aria-label="To-Do Cards">
+          ${railTabs}
+          <button type="button" class="fh-file-tab fh-file-tab-add" id="fhAddListTabBtn" title="Add new To-Do card">+</button>
+        </div>
+      </div>
+    `;
+  }
+
+  root.innerHTML = `
+    <div class="fh-binder-tabs" role="tablist">
+      <button type="button" role="tab" class="fh-binder-tab ${activeTab === 'todo' ? 'active' : ''} ${todoPulse}" data-tab-pick="todo">
+        <span>To-Do</span>
+        <span class="fh-binder-count">${openTodoCount}</span>
+      </button>
+      <button type="button" role="tab" class="fh-binder-tab ${activeTab === 'notice' ? 'active' : ''} ${noticePulse}" data-tab-pick="notice">
+        <span>Notice</span>
+        <span class="fh-binder-count">${noticeCount}</span>
+      </button>
+    </div>
+    ${bodyHtml}
+  `;
+
+  root.querySelectorAll('[data-tab-pick]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeTab = btn.dataset.tabPick;
+      editingTitle = false;
+      addingList = false;
+      resetSelect();
+      render();
+    });
+  });
+
+  root.querySelectorAll('[data-pick-list]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeListId = btn.dataset.pickList;
+      editingTitle = false;
+      addingList = false;
+      resetSelect();
+      render();
+    });
+  });
+
+  const sortBtn = root.querySelector('#fhSortToggleBtn');
+  if (sortBtn) {
+    sortBtn.addEventListener('click', () => {
+      const key = getSortKey();
+      sortPrefs[key] = getSortDir() === 'oldest' ? 'newest' : 'oldest';
+      saveSortPrefs();
+      render();
+    });
+  }
+
+  const toggleSelBtn = root.querySelector('#fhToggleSelectBtn');
+  if (toggleSelBtn) {
+    toggleSelBtn.addEventListener('click', () => {
+      if (selectMode) resetSelect();
+      else {
+        selectMode = true;
+        selectedIds.clear();
+      }
+      render();
+    });
+  }
+
+  const clearDoneBtn = root.querySelector('#fhClearDoneBtn');
+  if (clearDoneBtn) {
+    clearDoneBtn.addEventListener('click', async () => {
+      const doneIds = visibleItems.filter((n) => meta[n.id] && meta[n.id].done).map((n) => String(n.id));
+      if (!doneIds.length) return;
+      const ok = await fhConfirmDelete(`Delete ${doneIds.length} completed item${doneIds.length === 1 ? '' : 's'}?`, 'Delete?');
+      if (!ok) return;
+      await deleteByIds(doneIds);
+    });
+  }
+
+  const selAllBtn = root.querySelector('#fhSelAllBtn');
+  if (selAllBtn) {
+    selAllBtn.addEventListener('click', () => {
+      visibleItems.forEach((n) => selectedIds.add(String(n.id)));
+      render();
+    });
+  }
+
+  const selDoneBtn = root.querySelector('#fhSelDoneBtn');
+  if (selDoneBtn) {
+    selDoneBtn.addEventListener('click', () => {
+      selectedIds.clear();
+      visibleItems.filter((n) => meta[n.id] && meta[n.id].done).forEach((n) => selectedIds.add(String(n.id)));
+      render();
+    });
+  }
+
+  const selNoneBtn = root.querySelector('#fhSelNoneBtn');
+  if (selNoneBtn) {
+    selNoneBtn.addEventListener('click', () => {
+      selectedIds.clear();
+      render();
+    });
+  }
+
+  const bulkDelBtn = root.querySelector('#fhBulkDelBtn');
+  if (bulkDelBtn) {
+    bulkDelBtn.addEventListener('click', async () => {
+      const ids = visibleItems.map((n) => String(n.id)).filter((id) => selectedIds.has(id));
+      if (!ids.length) return;
+      const ok = await fhConfirmDelete(`Delete ${ids.length} selected item${ids.length === 1 ? '' : 's'}?`, 'Delete?');
+      if (!ok) return;
+      await deleteByIds(ids);
+    });
+  }
+
+  root.querySelectorAll('[data-sel-row]').forEach((row) => {
+    row.addEventListener('click', (e) => {
+      const id = row.dataset.selRow;
+      if (e.target.matches('[data-sel-chk]')) {
+        if (e.target.checked) selectedIds.add(id);
+        else selectedIds.delete(id);
+      } else {
+        if (selectedIds.has(id)) selectedIds.delete(id);
+        else selectedIds.add(id);
+      }
+      render();
+    });
+  });
+
+  const addTabBtn = root.querySelector('#fhAddListTabBtn');
+  if (addTabBtn) {
+    addTabBtn.addEventListener('click', () => {
+      addingList = !addingList;
+      editingTitle = false;
+      resetSelect();
+      render();
+      const inp = root.querySelector('#fhNewListInput');
+      if (inp) inp.focus();
+    });
+  }
+
+  const addListForm = root.querySelector('#fhAddListForm');
+  if (addListForm) {
+    addListForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = root.querySelector('#fhNewListInput').value.trim();
+      if (!name) return;
+      const id = 'list-' + Date.now().toString(36);
+      lists.push({ id, title: name });
+      saveLists();
+      activeListId = id;
+      addingList = false;
+      render();
+    });
+    root.querySelector('#fhCancelAddListBtn').addEventListener('click', () => {
+      addingList = false;
+      render();
+    });
+  }
+
+  const editTitleBtn = root.querySelector('#fhEditTitleBtn');
+  if (editTitleBtn) {
+    editTitleBtn.addEventListener('click', () => {
+      editingTitle = true;
+      addingList = false;
+      resetSelect();
+      render();
+      const inp = root.querySelector('#fhRenameListInput');
+      if (inp) {
+        inp.focus();
+        inp.select();
+      }
+    });
+  }
+
+  const renameForm = root.querySelector('#fhRenameListForm');
+  if (renameForm) {
+    renameForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const raw = root.querySelector('#fhRenameListInput').value.trim();
+      currentList.title = raw || (currentList.id === 'main' ? 'To-Do' : currentList.title);
+      saveLists();
+      editingTitle = false;
+      render();
+    });
+    root.querySelector('#fhCancelRenameBtn').addEventListener('click', () => {
+      editingTitle = false;
+      render();
+    });
+  }
+
+  const delListBtn = root.querySelector('#fhDeleteListBtn');
+  if (delListBtn) {
+    delListBtn.addEventListener('click', async () => {
+      const ok = await fhConfirmDelete(`Delete the "${currentList.title}" card and all items on it?`, 'Delete?');
+      if (!ok) return;
+      const toDelete = notes.filter((n) => getItemListId(n, meta) === currentList.id).map((n) => String(n.id));
+      lists = lists.filter((l) => l.id !== currentList.id);
+      saveLists();
+      activeListId = lists[0]?.id || 'main';
+      await deleteByIds(toDelete);
+    });
+  }
+
+  const form = root.querySelector('#fhBinderForm');
+  if (form) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = root.querySelector('#fhBinderInput');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      const color = activeTab === 'notice' ? 'amber' : activeListId === 'main' ? 'sky' : `todo:${activeListId}`;
+      try {
+        const rows = await api('notes', {
+          method: 'POST',
+          body: JSON.stringify({
+            household_id: getHouseholdId(),
+            text,
+            color
+          })
+        });
+        if (rows && rows[0]) {
+          const cur = loadMeta();
+          cur[rows[0].id] = { mode: activeTab, done: false };
+          saveMeta(cur);
+          notes.unshift(rows[0]);
+          render();
+        }
+      } catch (err) {
+        alert('Could not save item: ' + err.message);
+      }
+    });
+  }
+
+  root.querySelectorAll('[data-toggle]').forEach((chk) => {
+    chk.addEventListener('change', () => {
+      const id = chk.dataset.toggle;
+      const cur = loadMeta();
+      cur[id] = { ...(cur[id] || { mode: 'todo' }), done: chk.checked };
+      saveMeta(cur);
+      render();
+    });
+  });
+
+  root.querySelectorAll('[data-del]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.del;
+      const item = notes.find((x) => String(x.id) === String(id));
+      const label = item ? item.text : 'this item';
+      const ok = await fhConfirmDelete(`Delete "${label}"?`, 'Delete?');
+      if (!ok) return;
+      await deleteByIds([id]);
+    });
+  });
+}
+
+async function fetchNotes() {
+  try {
+    const hid = getHouseholdId();
+    notes = (await api(`notes?household_id=eq.${hid}&select=*&order=created_at.desc`)) || [];
+    render();
+  } catch (err) {
+    console.warn('Could not load notes:', err);
+  }
+}
+
+export function initNotesModule() {
+  window.renderNotes = () => {};
+  const section = document.querySelector('section[data-tab="notes"]');
+  if (!section) return;
+
+  injectStyles();
+
+  section.innerHTML = `
+    <div id="fhNotesModuleRoot"></div>
+    <div id="notesList" style="display:none"></div>
+  `;
+
+  render();
+  fetchNotes();
+}

@@ -2,11 +2,13 @@
 import './ui/confirmModal.js';
 import { initProfileSwitcher } from './ui/profileSwitcher.js';
 import { initSettingsModal } from './ui/settingsModal.js';
+import { initNotesModule } from './features/notes.js';
 
 function boot() {
   setTheme(state.theme);
   initProfileSwitcher();
   initSettingsModal();
+  initNotesModule();
 }
 
 if (document.readyState === 'loading') {
