@@ -7,7 +7,7 @@ const SORT_KEY = 'fh_note_sort_v1';
 
 let notes = [];
 let activeTab = 'todo'; // 'todo' | 'notice'
-let lists = loadLists();
+let lists = loadLocalLists();
 let activeListId = lists[0]?.id || 'main';
 let sortPrefs = loadSortPrefs();
 let editingTitle = false;
@@ -15,7 +15,7 @@ let addingList = false;
 let selectMode = false;
 let selectedIds = new Set();
 
-function loadLists() {
+function loadLocalLists() {
   try {
     const raw = JSON.parse(localStorage.getItem(LISTS_KEY) || 'null');
     if (Array.isArray(raw) && raw.length) return raw;
@@ -23,10 +23,57 @@ function loadLists() {
   return [{ id: 'main', title: 'To-Do' }];
 }
 
-function saveLists() {
+function saveLocalLists() {
   try {
     localStorage.setItem(LISTS_KEY, JSON.stringify(lists));
   } catch {}
+}
+
+function toDbListId(id) {
+  const hid = getHouseholdId();
+  return id === 'main' ? `main-${hid}` : id;
+}
+
+function fromDbListId(dbId) {
+  const hid = getHouseholdId();
+  return dbId === `main-${hid}` || dbId === 'main' ? 'main' : dbId;
+}
+
+async function fetchLists() {
+  try {
+    const hid = getHouseholdId();
+    const rows = (await api(`todo_lists?household_id=eq.${hid}&select=*&order=sort_order.asc,created_at.asc`)) || [];
+
+    if (rows.length > 0) {
+      lists = rows.map((r) => ({ id: fromDbListId(r.id), title: r.title }));
+      if (!lists.some((l) => l.id === 'main')) {
+        lists.unshift({ id: 'main', title: 'To-Do' });
+      }
+      saveLocalLists();
+      render();
+      return;
+    }
+
+    // First run on a device with existing local lists: migrate them up to Supabase
+    const seed = loadLocalLists();
+    for (let i = 0; i < seed.length; i++) {
+      const l = seed[i];
+      await api('todo_lists', {
+        method: 'POST',
+        body: JSON.stringify({
+          id: toDbListId(l.id),
+          household_id: hid,
+          title: l.title,
+          sort_order: i
+        })
+      }).catch(() => {});
+    }
+    lists = seed;
+    saveLocalLists();
+    render();
+  } catch (err) {
+    console.warn('Could not sync todo_lists:', err);
+  }
 }
 
 function loadSortPrefs() {
@@ -721,16 +768,26 @@ function render() {
 
   const addListForm = root.querySelector('#fhAddListForm');
   if (addListForm) {
-    addListForm.addEventListener('submit', (e) => {
+    addListForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const name = root.querySelector('#fhNewListInput').value.trim();
       if (!name) return;
       const id = 'list-' + Date.now().toString(36);
+      const sortOrder = lists.length;
       lists.push({ id, title: name });
-      saveLists();
+      saveLocalLists();
       activeListId = id;
       addingList = false;
       render();
+      await api('todo_lists', {
+        method: 'POST',
+        body: JSON.stringify({
+          id,
+          household_id: getHouseholdId(),
+          title: name,
+          sort_order: sortOrder
+        })
+      }).catch((err) => console.warn('Could not save new list:', err));
     });
     root.querySelector('#fhCancelAddListBtn').addEventListener('click', () => {
       addingList = false;
@@ -755,13 +812,19 @@ function render() {
 
   const renameForm = root.querySelector('#fhRenameListForm');
   if (renameForm) {
-    renameForm.addEventListener('submit', (e) => {
+    renameForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const raw = root.querySelector('#fhRenameListInput').value.trim();
-      currentList.title = raw || (currentList.id === 'main' ? 'To-Do' : currentList.title);
-      saveLists();
+      const nextTitle = raw || (currentList.id === 'main' ? 'To-Do' : currentList.title);
+      currentList.title = nextTitle;
+      saveLocalLists();
       editingTitle = false;
       render();
+      const dbId = toDbListId(currentList.id);
+      await api(`todo_lists?id=eq.${encodeURIComponent(dbId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ title: nextTitle })
+      }).catch((err) => console.warn('Could not rename list:', err));
     });
     root.querySelector('#fhCancelRenameBtn').addEventListener('click', () => {
       editingTitle = false;
@@ -774,10 +837,12 @@ function render() {
     delListBtn.addEventListener('click', async () => {
       const ok = await fhConfirmDelete(`Delete the "${currentList.title}" card and all items on it?`, 'Delete?');
       if (!ok) return;
-      const toDelete = notes.filter((n) => getItemListId(n, meta) === currentList.id).map((n) => String(n.id));
-      lists = lists.filter((l) => l.id !== currentList.id);
-      saveLists();
+      const targetId = currentList.id;
+      const toDelete = notes.filter((n) => getItemListId(n, meta) === targetId).map((n) => String(n.id));
+      lists = lists.filter((l) => l.id !== targetId);
+      saveLocalLists();
       activeListId = lists[0]?.id || 'main';
+      await api(`todo_lists?id=eq.${encodeURIComponent(toDbListId(targetId))}`, { method: 'DELETE' }).catch(() => {});
       await deleteByIds(toDelete);
     });
   }
@@ -858,5 +923,6 @@ export function initNotesModule() {
   `;
 
   render();
+  fetchLists();
   fetchNotes();
 }
