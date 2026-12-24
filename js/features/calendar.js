@@ -276,7 +276,11 @@ function injectStyles() {
     .fh-dinner-date-stepper {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
+    }
+    .fh-dinner-date-stepper .fh-dinner-date {
+      min-width: 0;
+      padding: 0 2px;
     }
     .fh-dinner-step-btn {
       width: 28px;

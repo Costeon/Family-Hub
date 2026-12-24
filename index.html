@@ -1173,7 +1173,8 @@ const stepDinnerDay = (deltaDays) => {
       if (!h2 || document.getElementById('fhPrevDayBtn')) return;
       const wrap = document.createElement('span');
       wrap.className = 'fh-card-nav';
-  wrap.innerHTML = '<button type="button" class="fh-day-arrow" id="fhPrevDayBtn" title="Previous day">&lsaquo;</button><button type="button" class="fh-day-arrow" id="fhNextDayBtn" title="Next day">&rsaquo;</button>';
+  return; // disabled duplicate arrows
+    wrap.innerHTML = '<button type="button" class="fh-day-arrow" id="fhPrevDayBtn" title="Previous day">&lsaquo;</button><button type="button" class="fh-day-arrow" id="fhNextDayBtn" title="Next day">&rsaquo;</button>';
   h2.appendChild(wrap);
       document.getElementById('fhPrevDayBtn').addEventListener('click', (e) => { e.stopPropagation(); stepDinnerDay(-1); });
       document.getElementById('fhNextDayBtn').addEventListener('click', (e) => { e.stopPropagation(); stepDinnerDay(1); });
