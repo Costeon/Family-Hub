@@ -1,4 +1,4 @@
-﻿import { api, getHouseholdId } from '../db.js';
+import { api, getHouseholdId } from '../db.js';
 import { fhConfirmDelete } from '../ui/confirmModal.js';
 
 const SORT_KEY = 'fh_groc_sort_v1';
@@ -49,7 +49,7 @@ function injectStyles() {
   const style = document.createElement('style');
   style.id = 'fhGroceriesModuleStyles';
   style.textContent = `
-    section[data-tab="groceries"] #groceryList { display: none !important; }
+    section[data-tab="groceries"] #groceryList, section[data-tab="groceries"] .fh-groc-select-btn, section[data-tab="groceries"] .fh-groc-bulk-bar, section[data-tab="groceries"] .fh-groc-bulk-list { display: none !important; }
     .fh-groc-headbar {
       display: flex;
       align-items: center;
