@@ -1,13 +1,27 @@
 import { api, getHouseholdId } from '../db.js';
 import { fhConfirmDelete } from '../ui/confirmModal.js';
+import { getActiveProfile } from '../state.js';
 
 const NOTE_META_KEY = 'fh_note_meta_v2';
 const LISTS_KEY = 'fh_todo_lists_v1';
 const SORT_KEY = 'fh_note_sort_v1';
-const NOTICE_REACT_KEY = 'fh_notice_reactions_v1';
-const NOTICE_EMOJIS = ['👍', '❤️', '🔥'];
+const NOTICE_REACT_KEY = 'fh_notice_reactions_v2';
+const NOTICE_EMOJIS = ['\u{1F44D}', '\u2764\uFE0F', '\u{1F525}', '\u{1F602}', '\u{1F44E}', '\u{1F4A9}'];
+function getReactorKey() {
+  const prof = getActiveProfile();
+  return prof && prof.id ? String(prof.id) : 'shared';
+}
 function loadNoticeReactions() { try { return JSON.parse(localStorage.getItem(NOTICE_REACT_KEY) || '{}'); } catch { return {}; } }
 function saveNoticeReactions(val) { try { localStorage.setItem(NOTICE_REACT_KEY, JSON.stringify(val)); } catch {} }
+function toggleNoticeReaction(noteId, emoji) {
+  const cur = loadNoticeReactions();
+  const map = { ...(cur[noteId] || {}) };
+  const key = getReactorKey();
+  if (map[key] === emoji) delete map[key];
+  else map[key] = emoji;
+  cur[noteId] = map;
+  saveNoticeReactions(cur);
+} catch {} }
 
 let notes = [];
 let activeTab = 'todo'; // 'todo' | 'notice'
@@ -18,6 +32,7 @@ let editingTitle = false;
 let addingList = false;
 let selectMode = false;
 let selectedIds = new Set();
+let openReactPickerId = null;
 
 function loadLocalLists() {
   try {
@@ -481,6 +496,42 @@ function injectStyles() {
       cursor: pointer;
       line-height: 1.1;
     }
+    .fh-notice-react-trigger {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 7px !important;
+      border-radius: 999px !important;
+      font-size: 12px !important;
+      line-height: 1.1;
+      opacity: 0.8;
+    }
+    .fh-notice-react-tray {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 6px);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 6px;
+      border-radius: 999px;
+      background: var(--fh-surface, #fff);
+      border: 1px solid var(--fh-border);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+      z-index: 25;
+    }
+    .fh-notice-react-tray button {
+      padding: 3px 5px !important;
+      border-radius: 999px !important;
+      font-size: 15px !important;
+      line-height: 1;
+      border: 1px solid transparent !important;
+      background: transparent !important;
+    }
+    .fh-notice-react-tray button.active {
+      background: var(--fh-accent-soft) !important;
+      border-color: var(--fh-accent) !important;
+    }
     .fh-notice-react-btn.active {
       background: var(--fh-accent-soft) !important;
       border-color: var(--fh-accent) !important;
@@ -516,10 +567,19 @@ function renderItems(items, meta, isTodo) {
       }
 
       const reactBar = !isTodo
-        ? `<div class="fh-notice-reacts" aria-label="Notice reactions">${NOTICE_EMOJIS.map((emoji) => {
-            const cnt = (noticeReacts[idStr] && noticeReacts[idStr][emoji]) || 0;
-            return `<button type="button" class="fh-notice-react-btn ${cnt > 0 ? 'active' : ''}" data-nreact-id="${idStr}" data-nreact-emoji="${emoji}">${emoji}${cnt > 0 ? `<span>${cnt}</span>` : ''}</button>`;
-          }).join('')}</div>`
+        ? (() => {
+            const byUser = noticeReacts[idStr] || {};
+            const myEmoji = byUser[getReactorKey()] || null;
+            const counts = {};
+            Object.values(byUser).forEach((em) => { counts[em] = (counts[em] || 0) + 1; });
+            const pills = NOTICE_EMOJIS.filter((em) => counts[em] > 0)
+              .map((em) => `<button type="button" class="fh-notice-react-btn ${myEmoji === em ? 'active' : ''}" data-nreact-id="${idStr}" data-nreact-emoji="${em}">${em}<span>${counts[em]}</span></button>`)
+              .join('');
+            const tray = openReactPickerId === idStr
+              ? `<div class="fh-notice-react-tray">${NOTICE_EMOJIS.map((em) => `<button type="button" class="${myEmoji === em ? 'active' : ''}" data-nreact-id="${idStr}" data-nreact-emoji="${em}">${em}</button>`).join('')}</div>`
+              : '';
+            return `<div class="fh-notice-reacts" aria-label="Notice reactions">${pills}<button type="button" class="fh-notice-react-trigger" data-nreact-toggle="${idStr}" title="React">\u263A+</button>${tray}</div>`;
+          })()
         : '';
 
       return `
@@ -935,16 +995,20 @@ function render() {
     });
   });
 
+  root.querySelectorAll('[data-nreact-toggle]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.nreactToggle;
+      openReactPickerId = openReactPickerId === id ? null : id;
+      render();
+    });
+  });
+
   root.querySelectorAll('[data-nreact-emoji]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const id = btn.dataset.nreactId;
-      const emoji = btn.dataset.nreactEmoji;
-      const cur = loadNoticeReactions();
-      const itemMap = { ...(cur[id] || {}) };
-      itemMap[emoji] = (itemMap[emoji] || 0) + 1;
-      cur[id] = itemMap;
-      saveNoticeReactions(cur);
+      toggleNoticeReaction(btn.dataset.nreactId, btn.dataset.nreactEmoji);
+      openReactPickerId = null;
       render();
     });
   });
