@@ -21,7 +21,7 @@ function toggleNoticeReaction(noteId, emoji) {
   else map[key] = emoji;
   cur[noteId] = map;
   saveNoticeReactions(cur);
-} catch {} }
+}
 
 let notes = [];
 let activeTab = 'todo'; // 'todo' | 'notice'
