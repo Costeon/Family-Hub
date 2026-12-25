@@ -1,4 +1,4 @@
-import { api, getHouseholdId } from '../db.js';
+﻿import { api, getHouseholdId } from '../db.js';
 import { fhConfirmDelete } from '../ui/confirmModal.js';
 import { getActiveProfile } from '../state.js';
 
@@ -13,14 +13,73 @@ function getReactorKey() {
 }
 function loadNoticeReactions() { try { return JSON.parse(localStorage.getItem(NOTICE_REACT_KEY) || '{}'); } catch { return {}; } }
 function saveNoticeReactions(val) { try { localStorage.setItem(NOTICE_REACT_KEY, JSON.stringify(val)); } catch {} }
+let remoteReactionsCache = null;
+let remoteReactionsLoaded = false;
+
+function getSharedProfileId() {
+  const prof = getActiveProfile();
+  return prof && prof.id ? String(prof.id) : null;
+}
+
+async function fetchRemoteReactions() {
+  const householdId = typeof getHouseholdId === 'function' ? getHouseholdId() : null;
+  if (!householdId || !api || typeof api.select !== 'function') return null;
+  try {
+    const rows = await api.select('item_reactions', { household_id: householdId, item_type: 'note' });
+    if (!Array.isArray(rows)) return null;
+    const map = {};
+    for (const r of rows) {
+      if (!r || !r.item_id || !r.profile_id || !r.emoji) continue;
+      const nid = String(r.item_id);
+      if (!map[nid]) map[nid] = {};
+      map[nid][String(r.profile_id)] = String(r.emoji);
+    }
+    remoteReactionsCache = map;
+    remoteReactionsLoaded = true;
+    return map;
+  } catch {
+    return null;
+  }
+}
+
+async function syncRemoteReaction(noteId, emoji) {
+  const householdId = typeof getHouseholdId === 'function' ? getHouseholdId() : null;
+  const profileId = getSharedProfileId();
+  if (!householdId || !profileId || !api) return;
+  try {
+    if (!emoji) {
+      if (typeof api.delete === 'function') {
+        await api.delete('item_reactions', { household_id: householdId, item_id: String(noteId), profile_id: profileId });
+      }
+    } else if (typeof api.upsert === 'function') {
+      await api.upsert(
+        'item_reactions',
+        [{ household_id: householdId, item_type: 'note', item_id: String(noteId), profile_id: profileId, emoji }],
+        'household_id,item_id,profile_id'
+      );
+    }
+  } catch {}
+}
 function toggleNoticeReaction(noteId, emoji) {
   const cur = loadNoticeReactions();
   const map = { ...(cur[noteId] || {}) };
   const key = getReactorKey();
-  if (map[key] === emoji) delete map[key];
-  else map[key] = emoji;
+  let nextEmoji = emoji;
+  if (map[key] === emoji) {
+    delete map[key];
+    nextEmoji = null;
+  } else {
+    map[key] = emoji;
+  }
   cur[noteId] = map;
   saveNoticeReactions(cur);
+  if (remoteReactionsCache) {
+    const rMap = { ...(remoteReactionsCache[noteId] || {}) };
+    if (!nextEmoji) delete rMap[key];
+    else rMap[key] = nextEmoji;
+    remoteReactionsCache[noteId] = rMap;
+  }
+  void syncRemoteReaction(noteId, nextEmoji);
 }
 
 let notes = [];
@@ -544,7 +603,7 @@ function renderItems(items, meta, isTodo) {
   if (!items.length) {
     return `<div class="fh-binder-empty">${isTodo ? 'No to-dos on this card yet.' : 'No notices posted.'}</div>`;
   }
-  const noticeReacts = !isTodo ? loadNoticeReactions() : {};
+  const noticeReacts = !isTodo ? (remoteReactionsCache || loadNoticeReactions()) : {}; if (!isTodo && !remoteReactionsLoaded) { remoteReactionsLoaded = true; void fetchRemoteReactions().then((rows) => { if (rows) render(); }); }
   return items
     .map((n) => {
       const idStr = String(n.id);
@@ -591,7 +650,7 @@ function renderItems(items, meta, isTodo) {
               ${stamp ? `<span class="fh-binder-meta">Posted ${stamp}</span>` : ''}
             </div>
           </div>
-          <button type="button" class="fh-binder-del" data-del="${idStr}" title="Delete">✕</button>
+          <button type="button" class="fh-binder-del" data-del="${idStr}" title="Delete">âœ•</button>
           ${reactBar}
         </div>
       `;
@@ -655,7 +714,7 @@ function render() {
 
   const sortDir = getSortDir();
   const visibleItems = sortDir === 'oldest' ? [...baseItems].reverse() : baseItems;
-  const sortLabel = sortDir === 'oldest' ? '↑ Oldest' : '↓ Newest';
+  const sortLabel = sortDir === 'oldest' ? 'â†‘ Oldest' : 'â†“ Newest';
 
   let bodyHtml = '';
 
@@ -704,12 +763,12 @@ function render() {
         <div class="fh-card-titlebar">
           <div class="fh-card-title-left">
             <h3 class="fh-card-title-text">${esc(currentList.title)}</h3>
-            <button type="button" class="fh-icon-btn" id="fhEditTitleBtn" title="Rename this card">✏️</button>
+            <button type="button" class="fh-icon-btn" id="fhEditTitleBtn" title="Rename this card">âœï¸</button>
           </div>
           <div class="fh-card-title-actions">
             ${visibleItems.length > 1 ? `<button type="button" class="fh-pill-btn" id="fhSortToggleBtn" title="Flip list order">${sortLabel}</button>` : ''}
             ${visibleItems.length > 0 ? `<button type="button" class="fh-pill-btn ${selectMode ? 'active' : ''}" id="fhToggleSelectBtn">${selectMode ? 'Done' : 'Select'}</button>` : ''}
-            ${currentList.id !== 'main' ? `<button type="button" class="fh-icon-btn" id="fhDeleteListBtn" title="Delete this To-Do card">🗑️</button>` : ''}
+            ${currentList.id !== 'main' ? `<button type="button" class="fh-icon-btn" id="fhDeleteListBtn" title="Delete this To-Do card">ðŸ—‘ï¸</button>` : ''}
           </div>
         </div>
       `;
@@ -969,7 +1028,8 @@ function render() {
           body: JSON.stringify({
             household_id: getHouseholdId(),
             text,
-            color
+            color,
+            author_profile_id: activeTab === 'notice' ? getSharedProfileId() : null
           })
         });
         if (rows && rows[0]) {
@@ -1051,3 +1111,6 @@ export function initNotesModule() {
   fetchLists();
   fetchNotes();
 }
+
+
+

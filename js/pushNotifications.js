@@ -34,3 +34,37 @@ export async function registerHouseholdPush(person, vapidPublicKey) {
   });
   return sub;
 }
+const REACT_PREF_KEY = 'fh_push_notice_reactions_v1';
+const lastReactionPingAt = new Map();
+
+export function getNoticeReactionAlertsEnabled(profileId) {
+  try {
+    const raw = JSON.parse(localStorage.getItem(REACT_PREF_KEY) || '{}');
+    const key = profileId ? String(profileId) : 'default';
+    return raw[key] !== false;
+  } catch {
+    return true;
+  }
+}
+
+export function setNoticeReactionAlertsEnabled(profileId, enabled) {
+  try {
+    const raw = JSON.parse(localStorage.getItem(REACT_PREF_KEY) || '{}');
+    const key = profileId ? String(profileId) : 'default';
+    raw[key] = Boolean(enabled);
+    localStorage.setItem(REACT_PREF_KEY, JSON.stringify(raw));
+  } catch {}
+}
+
+export function shouldNotifyNoticeReaction({ authorProfileId, reactorProfileId, isNewReaction, itemId, debounceMs = 4000 }) {
+  if (!isNewReaction) return false;
+  if (!authorProfileId || !reactorProfileId) return false;
+  if (String(authorProfileId) === String(reactorProfileId)) return false;
+  if (!getNoticeReactionAlertsEnabled(authorProfileId)) return false;
+  const key = `${authorProfileId}:${itemId || ''}`;
+  const now = Date.now();
+  const prev = lastReactionPingAt.get(key) || 0;
+  if (now - prev < debounceMs) return false;
+  lastReactionPingAt.set(key, now);
+  return true;
+}
