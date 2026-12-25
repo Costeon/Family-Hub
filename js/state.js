@@ -29,6 +29,7 @@ export function setActiveProfile(profileId) {
   try {
     if (profileId) localStorage.setItem(STORAGE_KEYS.activeProfileId, profileId);
     else localStorage.removeItem(STORAGE_KEYS.activeProfileId);
+  if (typeof window !== 'undefined' && typeof window.fhSyncPushPrefs === 'function') window.fhSyncPushPrefs({});
   } catch {}
   notify();
 }

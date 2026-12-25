@@ -89,6 +89,8 @@ let activeListId = lists[0]?.id || 'main';
 let sortPrefs = loadSortPrefs();
 let editingTitle = false;
 let addingList = false;
+let draftListTitle = '';
+let draftListItems = [];
 let selectMode = false;
 let selectedIds = new Set();
 let openReactPickerId = null;
@@ -107,14 +109,25 @@ function saveLocalLists() {
   } catch {}
 }
 
+function makeUuid() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
 function toDbListId(id) {
   const hid = getHouseholdId();
-  return id === 'main' ? `main-${hid}` : id;
+  return id === 'main' ? hid : id;
 }
 
 function fromDbListId(dbId) {
   const hid = getHouseholdId();
-  return dbId === `main-${hid}` || dbId === 'main' ? 'main' : dbId;
+  return dbId === hid || dbId === 'main' ? 'main' : dbId;
 }
 
 async function fetchLists() {
@@ -775,11 +788,28 @@ function render() {
 
     const addListHtml = addingList
       ? `
-        <form class="fh-inline-bar" id="fhAddListForm">
-          <input type="text" id="fhNewListInput" placeholder="New To-Do card name (e.g. Chores)..." maxlength="28" autocomplete="off" required />
-          <button type="submit" class="primary">Add</button>
-          <button type="button" id="fhCancelAddListBtn">Cancel</button>
-        </form>
+        <div class="fh-new-list-builder" style="padding:10px;margin-bottom:10px;border:1px solid var(--fh-border,#cbd5e1);border-radius:10px;background:var(--fh-surface-alt,#f8fafc)">
+          <div style="font-size:0.8rem;font-weight:700;margin-bottom:6px">New To-Do List</div>
+          <input type="text" id="fhNewListInput" value="${esc(draftListTitle)}" placeholder="List title (e.g. Garage, Half Bath)" maxlength="28" autocomplete="off" style="width:100%;margin-bottom:8px" />
+          <div class="fh-inline-bar" style="margin-bottom:8px">
+            <input type="text" id="fhDraftItemInput" placeholder="Add an item to this list..." autocomplete="off" />
+            <button type="button" id="fhAddDraftItemBtn">Add</button>
+          </div>
+          ${draftListItems.length ? `
+            <ul style="margin:0 0 8px 0;padding-left:18px;font-size:0.88rem">
+              ${draftListItems.map((txt, idx) => `
+                <li style="margin-bottom:4px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+                  <span>${esc(txt)}</span>
+                  <button type="button" data-rm-draft="${idx}" style="padding:2px 6px;font-size:0.75rem">&#10005;</button>
+                </li>
+              `).join('')}
+            </ul>
+          ` : '<div style="font-size:0.78rem;color:var(--fh-muted,#64748b);margin-bottom:8px">Add items above, then tap Save &amp; Notify to alert the family once.</div>'}
+          <div style="display:flex;gap:8px;justify-content:flex-end">
+            <button type="button" id="fhCancelAddListBtn">Cancel</button>
+            <button type="button" class="primary" id="fhSaveNewListBtn">Save &amp; Notify</button>
+          </div>
+        </div>
       `
       : '';
 
@@ -932,31 +962,94 @@ function render() {
     });
   }
 
-  const addListForm = root.querySelector('#fhAddListForm');
-  if (addListForm) {
-    addListForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const name = root.querySelector('#fhNewListInput').value.trim();
-      if (!name) return;
-      const id = 'list-' + Date.now().toString(36);
+  const saveNewListBtn = root.querySelector('#fhSaveNewListBtn');
+  if (saveNewListBtn) {
+    const titleInp = root.querySelector('#fhNewListInput');
+    const itemInp = root.querySelector('#fhDraftItemInput');
+    const addDraftItem = () => {
+      if (!itemInp) return;
+      const val = itemInp.value.trim();
+      if (!val) return;
+      draftListTitle = titleInp ? titleInp.value : draftListTitle;
+      draftListItems.push(val);
+      render();
+      const nextInp = root.querySelector('#fhDraftItemInput');
+      if (nextInp) nextInp.focus();
+    };
+    titleInp?.addEventListener('input', () => { draftListTitle = titleInp.value; });
+    root.querySelector('#fhAddDraftItemBtn')?.addEventListener('click', addDraftItem);
+    itemInp?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addDraftItem();
+      }
+    });
+    root.querySelectorAll('[data-rm-draft]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        draftListTitle = titleInp ? titleInp.value : draftListTitle;
+        draftListItems.splice(Number(btn.dataset.rmDraft), 1);
+        render();
+      });
+    });
+    root.querySelector('#fhCancelAddListBtn')?.addEventListener('click', () => {
+      addingList = false;
+      draftListTitle = '';
+      draftListItems = [];
+      render();
+    });
+    saveNewListBtn.addEventListener('click', async () => {
+      const name = (titleInp ? titleInp.value : draftListTitle).trim();
+      if (!name) {
+        alert('Please enter a list title first.');
+        if (titleInp) titleInp.focus();
+        return;
+      }
+      const pendingItem = itemInp ? itemInp.value.trim() : '';
+      const itemsToSave = pendingItem ? [...draftListItems, pendingItem] : [...draftListItems];
+      const id = makeUuid();
       const sortOrder = lists.length;
+      const hid = getHouseholdId();
+      const creatorId = getSharedProfileId();
       lists.push({ id, title: name });
       saveLocalLists();
       activeListId = id;
       addingList = false;
+      draftListTitle = '';
+      draftListItems = [];
       render();
+
       await api('todo_lists', {
         method: 'POST',
         body: JSON.stringify({
           id,
-          household_id: getHouseholdId(),
+          household_id: hid,
           title: name,
-          sort_order: sortOrder
+          sort_order: sortOrder,
+          created_by_profile_id: creatorId
         })
       }).catch((err) => console.warn('Could not save new list:', err));
-    });
-    root.querySelector('#fhCancelAddListBtn').addEventListener('click', () => {
-      addingList = false;
+
+      for (const text of itemsToSave) {
+        try {
+          const rows = await api('notes', {
+            method: 'POST',
+            body: JSON.stringify({
+              household_id: hid,
+              text,
+              color: `todo:${id}`,
+              author_profile_id: null
+            })
+          });
+          if (rows && rows[0]) {
+            const cur = loadMeta();
+            cur[rows[0].id] = { mode: 'todo', done: false };
+            saveMeta(cur);
+            notes.unshift(rows[0]);
+          }
+        } catch (err) {
+          console.warn('Could not save draft item:', err);
+        }
+      }
       render();
     });
   }
@@ -987,9 +1080,16 @@ function render() {
       editingTitle = false;
       render();
       const dbId = toDbListId(currentList.id);
-      await api(`todo_lists?id=eq.${encodeURIComponent(dbId)}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ title: nextTitle })
+      const sortOrder = Math.max(0, lists.findIndex((l) => l.id === currentList.id));
+      await api('todo_lists?on_conflict=id', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+        body: JSON.stringify({
+          id: dbId,
+          household_id: getHouseholdId(),
+          title: nextTitle,
+          sort_order: sortOrder
+        })
       }).catch((err) => console.warn('Could not rename list:', err));
     });
     root.querySelector('#fhCancelRenameBtn').addEventListener('click', () => {
