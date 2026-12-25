@@ -28,3 +28,7 @@ create table if not exists public.profile_list_items (
 
 create index if not exists profile_list_items_list_idx
   on public.profile_list_items (household_id, list_id);
+
+grant select, insert, update, delete on table public.profile_lists to anon, authenticated;
+grant select, insert, update, delete on table public.profile_list_items to anon, authenticated;
+grant select, insert, update, delete on table public.profiles to anon, authenticated;
