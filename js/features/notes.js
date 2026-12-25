@@ -1,4 +1,4 @@
-﻿import { api, getHouseholdId } from '../db.js';
+import { api, getHouseholdId } from '../db.js';
 import { fhConfirmDelete } from '../ui/confirmModal.js';
 import { getActiveProfile } from '../state.js';
 
@@ -650,7 +650,7 @@ function renderItems(items, meta, isTodo) {
               ${stamp ? `<span class="fh-binder-meta">Posted ${stamp}</span>` : ''}
             </div>
           </div>
-          <button type="button" class="fh-binder-del" data-del="${idStr}" title="Delete">âœ•</button>
+          <button type="button" class="fh-binder-del" data-del="${idStr}" title="Delete">&#10005;</button>
           ${reactBar}
         </div>
       `;
@@ -714,7 +714,7 @@ function render() {
 
   const sortDir = getSortDir();
   const visibleItems = sortDir === 'oldest' ? [...baseItems].reverse() : baseItems;
-  const sortLabel = sortDir === 'oldest' ? 'â†‘ Oldest' : 'â†“ Newest';
+  const sortLabel = sortDir === 'oldest' ? '\u2191 Oldest' : '\u2193 Newest';
 
   let bodyHtml = '';
 
@@ -763,12 +763,12 @@ function render() {
         <div class="fh-card-titlebar">
           <div class="fh-card-title-left">
             <h3 class="fh-card-title-text">${esc(currentList.title)}</h3>
-            <button type="button" class="fh-icon-btn" id="fhEditTitleBtn" title="Rename this card">âœï¸</button>
+            <button type="button" class="fh-icon-btn" id="fhEditTitleBtn" title="Rename this card">&#9999;&#65039;</button>
           </div>
           <div class="fh-card-title-actions">
             ${visibleItems.length > 1 ? `<button type="button" class="fh-pill-btn" id="fhSortToggleBtn" title="Flip list order">${sortLabel}</button>` : ''}
             ${visibleItems.length > 0 ? `<button type="button" class="fh-pill-btn ${selectMode ? 'active' : ''}" id="fhToggleSelectBtn">${selectMode ? 'Done' : 'Select'}</button>` : ''}
-            ${currentList.id !== 'main' ? `<button type="button" class="fh-icon-btn" id="fhDeleteListBtn" title="Delete this To-Do card">ðŸ—‘ï¸</button>` : ''}
+            ${currentList.id !== 'main' ? `<button type="button" class="fh-icon-btn" id="fhDeleteListBtn" title="Delete this To-Do card">&#128465;&#65039;</button>` : ''}
           </div>
         </div>
       `;
