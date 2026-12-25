@@ -1,4 +1,4 @@
-﻿import { state, setTheme } from '../state.js';
+import { state, setTheme, setActiveProfile } from '../state.js';
 import {
   fetchCurrentHousehold,
   createHousehold,
@@ -14,6 +14,7 @@ import {
 } from '../pushNotifications.js';
 
 export const PIN_PREF_KEY = 'fh_require_admin_pin_v1';
+export const DEVICE_MODE_KEY = 'fh_device_mode_v1';
 
 const THEMES = [
   { id: 'parchment', label: 'Parchment' },
@@ -36,24 +37,32 @@ function setAdminPinRequired(val) {
   } catch {}
 }
 
+function getSavedDeviceMode() {
+  try {
+    const v = localStorage.getItem(DEVICE_MODE_KEY);
+    if (v === 'personal' || v === 'tablet') return v;
+  } catch {}
+  return 'personal';
+}
+
+function saveDeviceMode(mode) {
+  const next = mode === 'tablet' ? 'tablet' : 'personal';
+  try { localStorage.setItem(DEVICE_MODE_KEY, next); } catch {}
+  if (next === 'tablet') {
+    setActiveProfile(null);
+  }
+  window.dispatchEvent(new CustomEvent('fh-device-mode-changed', { detail: { mode: next } }));
+}
+
 function injectStyles() {
   if (document.getElementById('fhSettingsStyles')) return;
   const style = document.createElement('style');
   style.id = 'fhSettingsStyles';
   style.textContent = `
-    #fhSettingsBtn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 6px 10px;
-      border-radius: 999px;
-      font-size: 0.95rem;
-      cursor: pointer;
-    }
     #fhSettingsBackdrop {
       position: fixed;
       inset: 0;
-      z-index: 9998;
+      z-index: 10020;
       display: none;
       align-items: center;
       justify-content: center;
@@ -64,8 +73,8 @@ function injectStyles() {
     #fhSettingsBackdrop.open { display: flex; }
     #fhSettingsModal {
       width: 100%;
-      max-width: 410px;
-      max-height: 85vh;
+      max-width: 420px;
+      max-height: 88vh;
       overflow-y: auto;
       background: var(--fh-surface, #ffffff);
       color: var(--fh-text, #111827);
@@ -107,6 +116,11 @@ function injectStyles() {
       border-color: var(--fh-accent, #3b82f6) !important;
       box-shadow: 0 0 0 2px var(--fh-accent-soft, rgba(59,130,246,0.2));
     }
+    .fh-st-hint {
+      font-size: 0.8rem;
+      color: var(--fh-muted, #64748b);
+      margin-top: 6px;
+    }
     .fh-st-stack {
       display: flex;
       flex-direction: column;
@@ -139,7 +153,7 @@ function injectStyles() {
       align-items: center;
       gap: 8px;
     }
-    .fh-st-row input {
+    .fh-st-row input, .fh-st-row select {
       flex: 1;
       min-width: 0;
       padding: 7px 10px;
@@ -186,9 +200,17 @@ function renderModal() {
   const modal = document.getElementById('fhSettingsModal');
   if (!modal) return;
 
-  const activeId = state.activeProfileId || null;
-  const wishAlertsOn = getWishListAlertsEnabled(activeId);
-  const reactAlertsOn = getNoticeReactionAlertsEnabled(activeId);
+  const activeId = state.activeProfileId || '';
+  const mode = getSavedDeviceMode();
+  const wishAlertsOn = getWishListAlertsEnabled(activeId || null);
+  const reactAlertsOn = getNoticeReactionAlertsEnabled(activeId || null);
+
+  const profileOptions = [
+    '<option value="">-- Choose your profile --</option>',
+    ...(state.profiles || []).map(
+      (p) => `<option value="${p.id}" ${activeId === p.id ? 'selected' : ''}>${p.avatar_emoji || '\u{1F642}'} ${p.name}</option>`
+    )
+  ].join('');
 
   const themeCards = THEMES.map((t) => `
     <button type="button" class="fh-st-card ${state.theme === t.id ? 'active' : ''}" data-pick-theme="${t.id}">
@@ -198,18 +220,36 @@ function renderModal() {
 
   modal.innerHTML = `
     <div class="fh-st-head">
-      <h3>&#9881;&#65039; Device Settings</h3>
+      <h3>&#9881;&#65039; Settings</h3>
       <button type="button" id="fhSettingsClose">Close</button>
     </div>
 
     <div class="fh-st-section">
-      <div class="fh-st-label">Theme (This Device Only)</div>
-      <div class="fh-st-grid">${themeCards}</div>
+      <div class="fh-st-label">This Device Setup</div>
+      <div class="fh-st-grid">
+        <button type="button" class="fh-st-card ${mode === 'personal' ? 'active' : ''}" data-st-mode="personal">Personal Device</button>
+        <button type="button" class="fh-st-card ${mode === 'tablet' ? 'active' : ''}" data-st-mode="tablet">Shared Wall Tablet</button>
+      </div>
+      ${mode === 'personal' ? `
+        <div class="fh-st-box" style="margin-top:8px">
+          <div style="font-size:0.82rem;font-weight:600">Lock this device to:</div>
+          <div class="fh-st-row">
+            <select id="fhDeviceOwnerSelect">${profileOptions}</select>
+          </div>
+          <div class="fh-st-hint" style="margin-top:0">Your top bar stays locked to you. Use the Family button to peek at other profiles.</div>
+        </div>
+      ` : `
+        <div class="fh-st-hint">Defaults to Shared Wall and resets back after 90 seconds of inactivity.</div>
+      `}
     </div>
 
     <div class="fh-st-section">
       <div class="fh-st-label">Alerts (This Device)</div>
       <div class="fh-st-stack">
+        <button type="button" class="fh-st-card" id="fhOpenPushAlertsBtn" style="width:100%;display:flex;align-items:center;justify-content:space-between">
+          <span>&#128276; Push Notifications &amp; Test Alert</span>
+          <span>&#8250;</span>
+        </button>
         <label class="fh-st-toggle">
           <span>Notify when someone starts a new wish list</span>
           <input type="checkbox" id="fhWishListAlertToggle" ${wishAlertsOn ? 'checked' : ''} />
@@ -219,6 +259,11 @@ function renderModal() {
           <input type="checkbox" id="fhNoticeReactAlertToggle" ${reactAlertsOn ? 'checked' : ''} />
         </label>
       </div>
+    </div>
+
+    <div class="fh-st-section">
+      <div class="fh-st-label">Theme (This Device Only)</div>
+      <div class="fh-st-grid">${themeCards}</div>
     </div>
 
     <div class="fh-st-section">
@@ -265,6 +310,27 @@ function renderModal() {
 
   modal.querySelector('#fhSettingsClose').addEventListener('click', () => {
     document.getElementById('fhSettingsBackdrop').classList.remove('open');
+  });
+
+  modal.querySelectorAll('[data-st-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      saveDeviceMode(btn.dataset.stMode);
+      renderModal();
+    });
+  });
+
+  modal.querySelector('#fhDeviceOwnerSelect')?.addEventListener('change', (e) => {
+    setActiveProfile(e.target.value || null);
+    window.dispatchEvent(new CustomEvent('fh-device-mode-changed', { detail: { mode: 'personal' } }));
+  });
+
+  modal.querySelector('#fhOpenPushAlertsBtn')?.addEventListener('click', () => {
+    document.getElementById('fhSettingsBackdrop').classList.remove('open');
+    if (typeof window.fhOpenPushAlertsModal === 'function') {
+      window.fhOpenPushAlertsModal();
+    } else {
+      alert('Push alerts are still loading?please try again in a moment.');
+    }
   });
 
   modal.querySelectorAll('[data-pick-theme]').forEach((btn) => {
@@ -358,23 +424,15 @@ function renderModal() {
   hydrateHouseholdSection(modal);
 }
 
+export function openSettingsModal() {
+  initSettingsModal();
+  renderModal();
+  const bd = document.getElementById('fhSettingsBackdrop');
+  if (bd) bd.classList.add('open');
+}
+
 export function initSettingsModal() {
   injectStyles();
-  if (!document.getElementById('fhSettingsBtn')) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = 'fhSettingsBtn';
-    btn.title = 'Device Settings & Theme';
-    btn.textContent = '\u2699\uFE0F';
-    btn.addEventListener('click', () => {
-      renderModal();
-      document.getElementById('fhSettingsBackdrop').classList.add('open');
-    });
-    const pin = document.getElementById('pinBtn');
-    if (pin && pin.parentNode) pin.parentNode.insertBefore(btn, pin);
-    else (document.querySelector('header') || document.body).appendChild(btn);
-  }
-
   if (!document.getElementById('fhSettingsBackdrop')) {
     const bd = document.createElement('div');
     bd.id = 'fhSettingsBackdrop';

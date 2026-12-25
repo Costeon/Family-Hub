@@ -11,6 +11,7 @@ import {
 } from '../features/wishLists.js';
 import { fhConfirmDelete } from './confirmModal.js';
 import { emitWishListCreatedAlert } from '../pushNotifications.js';
+import { openSettingsModal } from './settingsModal.js';
 
 const EMOJIS = [
   '\u{1F642}', '\u{1F60E}', '\u{1F469}', '\u{1F468}', '\u{1F9D1}',
@@ -434,7 +435,8 @@ function renderDrawer() {
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:6px">
-        ${canEdit ? `<button type="button" id="fhDrEditBtn">${editingProfile ? 'Done' : 'Edit'}</button>` : ''}
+        ${isOwner ? '<button type="button" id="fhDrSettingsBtn" title="Settings">&#9881;&#65039; Settings</button>' : ''}
+          ${canEdit ? `<button type="button" id="fhDrEditBtn">${editingProfile ? 'Done' : 'Edit'}</button>` : ''}
         <button type="button" id="fhDrCloseBtn">&#10005;</button>
       </div>
     </div>
@@ -451,6 +453,7 @@ function renderDrawer() {
   `;
 
   panel.querySelector('#fhDrCloseBtn')?.addEventListener('click', closeProfileDrawer);
+  panel.querySelector('#fhDrSettingsBtn')?.addEventListener('click', () => { closeProfileDrawer(); openSettingsModal(); });
 
   panel.querySelector('#fhDrEditBtn')?.addEventListener('click', () => {
     editingProfile = !editingProfile;

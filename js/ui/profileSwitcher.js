@@ -2,10 +2,9 @@ import { HOUSE_PIN } from '../config.js';
 import { api, createProfile, deleteProfile, getHouseholdId } from '../db.js';
 import { state, setActiveProfile, getActiveProfile, subscribe } from '../state.js';
 import { fhConfirmDelete } from './confirmModal.js';
-import { isAdminPinRequired } from './settingsModal.js';
+import { isAdminPinRequired, openSettingsModal, DEVICE_MODE_KEY } from './settingsModal.js';
 import { openProfileDrawer } from './profileDrawer.js';
 
-const DEVICE_MODE_KEY = 'fh_device_mode_v1';
 const TABLET_IDLE_MS = 90000;
 
 const EMOJIS = [
@@ -24,15 +23,12 @@ const COLORS = [
 
 let idleTimer = null;
 
-function detectDefaultDeviceMode() {
+function hasSavedDeviceMode() {
   try {
-    const w = Math.max(window.innerWidth || 0, screen.width || 0);
-    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    if (w >= 900 && !/iPhone|Android.*Mobile/i.test(navigator.userAgent || '')) return 'tablet';
-    if (w >= 1024 && coarse) return 'tablet';
-    return 'personal';
+    const v = localStorage.getItem(DEVICE_MODE_KEY);
+    return v === 'personal' || v === 'tablet';
   } catch {
-    return 'personal';
+    return false;
   }
 }
 
@@ -41,20 +37,19 @@ export function getDeviceMode() {
     const saved = localStorage.getItem(DEVICE_MODE_KEY);
     if (saved === 'tablet' || saved === 'personal') return saved;
   } catch {}
-  return detectDefaultDeviceMode();
+  return 'personal';
 }
 
-export function setDeviceMode(mode) {
+function saveDeviceMode(mode, profileId) {
   const next = mode === 'tablet' ? 'tablet' : 'personal';
   try { localStorage.setItem(DEVICE_MODE_KEY, next); } catch {}
   if (next === 'tablet') {
     setActiveProfile(null);
     armTabletIdleReset();
-  } else if (idleTimer) {
-    clearTimeout(idleTimer);
-    idleTimer = null;
+  } else {
+    if (profileId !== undefined) setActiveProfile(profileId || null);
+    if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
   }
-  renderModal();
   updateButton();
 }
 
@@ -81,7 +76,7 @@ function injectStyles() {
   const style = document.createElement('style');
   style.id = 'fhProfileStyles';
   style.textContent = `
-    #fhProfileBtn {
+    #fhProfileBtn, #fhFamilyBtn {
       display: inline-flex;
       align-items: center;
       gap: 6px;
@@ -137,26 +132,11 @@ function injectStyles() {
       color: var(--fh-muted, #64748b);
       margin-bottom: 8px;
     }
-    .fh-pm-mode-row {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-    }
-    .fh-pm-mode-btn {
-      padding: 8px 10px;
-      border-radius: 10px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .fh-pm-mode-btn.active {
-      border-color: var(--fh-accent, #3b82f6) !important;
-      box-shadow: 0 0 0 2px var(--fh-accent-soft, rgba(59,130,246,0.2));
-    }
     .fh-pm-hint {
-      font-size: 0.78rem;
+      font-size: 0.82rem;
       color: var(--fh-muted, #64748b);
-      margin-top: 6px;
+      margin-bottom: 10px;
+      line-height: 1.4;
     }
     .fh-pm-grid {
       display: grid;
@@ -173,14 +153,14 @@ function injectStyles() {
       display: flex;
       align-items: center;
       gap: 8px;
-      padding: 9px 10px;
+      padding: 10px;
       border-radius: 10px;
       font-weight: 600;
       font-size: 0.9rem;
       cursor: pointer;
       text-align: left;
     }
-    .fh-pm-card.has-del { padding-right: 60px; }
+    .fh-pm-card.has-del { padding-right: 34px; }
     .fh-pm-card.active {
       border-color: var(--fh-accent, #3b82f6) !important;
       box-shadow: 0 0 0 2px var(--fh-accent-soft, rgba(59,130,246,0.2));
@@ -190,25 +170,24 @@ function injectStyles() {
       right: 4px;
       display: flex;
       align-items: center;
-      gap: 2px;
     }
     .fh-pm-icon-btn {
       padding: 4px 5px !important;
       border: none !important;
       background: transparent !important;
       font-size: 0.85rem;
-      opacity: 0.75;
+      opacity: 0.7;
       cursor: pointer;
     }
     .fh-pm-icon-btn:hover { opacity: 1; }
-    .fh-pm-open-mine {
+    .fh-pm-action-btn {
       width: 100%;
-      margin-bottom: 12px;
-      padding: 9px 12px;
+      padding: 10px 12px;
       border-radius: 10px;
       font-weight: 600;
       font-size: 0.9rem;
       cursor: pointer;
+      margin-bottom: 8px;
     }
     .fh-pm-form {
       display: flex;
@@ -235,7 +214,7 @@ function updateButton() {
     txt.textContent = `${active.avatar_emoji || '\u{1F642}'} ${active.name}`;
   } else {
     dot.style.background = 'var(--fh-accent, #3b82f6)';
-    txt.textContent = mode === 'tablet' ? 'Shared Wall' : 'Shared';
+    txt.textContent = mode === 'tablet' ? 'Shared Wall' : 'Set Profile';
   }
 }
 
@@ -244,67 +223,45 @@ function closeModal() {
   if (bd) bd.classList.remove('open');
 }
 
-function renderModal() {
+function openModal() {
+  const bd = document.getElementById('fhProfileBackdrop');
+  if (bd) bd.classList.add('open');
+}
+
+// 1. Family Directory Modal (peek-only: tapping any name opens their drawer, NEVER switches active device profile)
+function renderFamilyModal() {
   const modal = document.getElementById('fhProfileModal');
   if (!modal) return;
   const activeId = state.activeProfileId;
-  const activeProfile = getActiveProfile();
-  const mode = getDeviceMode();
 
-  const profileCards = [
-    `<div class="fh-pm-card-wrap">
-      <button type="button" class="fh-pm-card ${!activeId ? 'active' : ''}" data-pick-profile="">
-        <span>&#127968;</span><span>Shared / Wall</span>
+  const cards = state.profiles.map((p) => `
+    <div class="fh-pm-card-wrap">
+      <button type="button" class="fh-pm-card has-del ${activeId === p.id ? 'active' : ''}" data-peek-profile="${p.id}">
+        <span>${p.avatar_emoji || '\u{1F642}'}</span>
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.name}</span>
       </button>
-    </div>`,
-    ...state.profiles.map((p) => `
-      <div class="fh-pm-card-wrap">
-        <button type="button" class="fh-pm-card has-del ${activeId === p.id ? 'active' : ''}" data-pick-profile="${p.id}">
-          <span>${p.avatar_emoji || '\u{1F642}'}</span>
-          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.name}</span>
-        </button>
-        <div class="fh-pm-actions">
-          <button type="button" class="fh-pm-icon-btn" data-open-drawer="${p.id}" title="Peek at ${p.name}'s profile & wish lists">&#127873;</button>
-          <button type="button" class="fh-pm-icon-btn" data-del-profile="${p.id}" data-del-name="${p.name}" title="Delete ${p.name}">&#128465;&#65039;</button>
-        </div>
+      <div class="fh-pm-actions">
+        <button type="button" class="fh-pm-icon-btn" data-del-profile="${p.id}" data-del-name="${p.name}" title="Delete ${p.name}">&#128465;&#65039;</button>
       </div>
-    `)
-  ].join('');
-
-  const openMineBtn = activeProfile
-    ? `<button type="button" class="fh-pm-open-mine" id="fhOpenMyDrawerBtn">&#127873; Open ${activeProfile.name}'s Profile &amp; Wish Lists</button>`
-    : '';
+    </div>
+  `).join('');
 
   modal.innerHTML = `
     <div class="fh-pm-head">
-      <h3>Switch Profile</h3>
+      <h3>&#128106; Family Profiles</h3>
       <button type="button" id="fhProfileClose">Close</button>
     </div>
 
-    <div class="fh-pm-section">
-      <div class="fh-pm-label">This Device Mode</div>
-      <div class="fh-pm-mode-row">
-        <button type="button" class="fh-pm-mode-btn ${mode === 'personal' ? 'active' : ''}" data-device-mode="personal">Personal Device</button>
-        <button type="button" class="fh-pm-mode-btn ${mode === 'tablet' ? 'active' : ''}" data-device-mode="tablet">Shared Wall Tablet</button>
-      </div>
-      <div class="fh-pm-hint">${
-        mode === 'tablet'
-          ? 'Defaults to Shared and resets back after 90s idle. Peeking &#127873; never changes the top bar.'
-          : 'Keeps your chosen profile locked in. Peeking &#127873; never changes the top bar.'
-      }</div>
-    </div>
-
-    ${openMineBtn}
+    <div class="fh-pm-hint">Tap anyone below to view their profile &amp; wish lists. Your device stays locked to your own profile.</div>
 
     <div class="fh-pm-section">
-      <div class="fh-pm-label">Who is using this device? (Tap &#127873; to peek without switching)</div>
-      <div class="fh-pm-grid">${profileCards}</div>
+      <div class="fh-pm-grid">${cards || '<div class="fh-pm-hint">No profiles yet. Add one below!</div>'}</div>
     </div>
 
     <div class="fh-pm-section" style="margin-bottom:0">
-      <div class="fh-pm-label">Add a Person</div>
+      <div class="fh-pm-label">Add a Family Member</div>
       <form class="fh-pm-form" id="fhAddProfileForm">
-        <input type="text" class="fh-pm-input" id="fhNewProfileName" placeholder="Name (e.g., Dad, Mom, Ana)" required maxlength="24" />
+        <input type="text" class="fh-pm-input" id="fhNewProfileName" placeholder="Name (e.g., Dad, Mom, Joseph)" required maxlength="24" />
         <div class="fh-pm-row">
           <select class="fh-pm-select" id="fhNewProfileEmoji">
             ${EMOJIS.map((e) => `<option value="${e}">${e}</option>`).join('')}
@@ -320,28 +277,9 @@ function renderModal() {
 
   modal.querySelector('#fhProfileClose').addEventListener('click', closeModal);
 
-  modal.querySelectorAll('[data-device-mode]').forEach((btn) => {
-    btn.addEventListener('click', () => setDeviceMode(btn.dataset.deviceMode));
-  });
-
-  modal.querySelector('#fhOpenMyDrawerBtn')?.addEventListener('click', () => {
-    if (!activeProfile) return;
-    closeModal();
-    openProfileDrawer(activeProfile.id);
-  });
-
-  modal.querySelectorAll('[data-pick-profile]').forEach((btn) => {
+  modal.querySelectorAll('[data-peek-profile]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      setActiveProfile(btn.dataset.pickProfile || null);
-      armTabletIdleReset();
-      renderModal();
-    });
-  });
-
-  modal.querySelectorAll('[data-open-drawer]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const id = btn.dataset.openDrawer;
+      const id = btn.dataset.peekProfile;
       closeModal();
       openProfileDrawer(id);
     });
@@ -359,7 +297,7 @@ function renderModal() {
         await deleteProfile(id);
         state.profiles = state.profiles.filter((p) => p.id !== id);
         if (state.activeProfileId === id) setActiveProfile(null);
-        renderModal();
+        renderFamilyModal();
       } catch (err) {
         alert('Could not delete profile: ' + err.message);
       }
@@ -377,29 +315,157 @@ function renderModal() {
       const created = await createProfile({ name, avatar_emoji, color });
       if (created) {
         state.profiles.push(created);
-        if (getDeviceMode() === 'personal') setActiveProfile(created.id);
-        renderModal();
+        renderFamilyModal();
       }
     } catch (err) {
       alert('Could not save profile: ' + err.message);
     }
   });
+
+  openModal();
+}
+
+// 2. Shared Wall Modal (for tablets or personal devices that haven't picked an owner yet)
+function renderSharedWallModal() {
+  const modal = document.getElementById('fhProfileModal');
+  if (!modal) return;
+  const activeId = state.activeProfileId;
+  const mode = getDeviceMode();
+
+  const cards = [
+    `<button type="button" class="fh-pm-card ${!activeId ? 'active' : ''}" data-pick-temp="">
+      <span>&#127968;</span><span>Shared Wall</span>
+    </button>`,
+    ...state.profiles.map((p) => `
+      <button type="button" class="fh-pm-card ${activeId === p.id ? 'active' : ''}" data-pick-temp="${p.id}">
+        <span>${p.avatar_emoji || '\u{1F642}'}</span>
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.name}</span>
+      </button>
+    `)
+  ].join('');
+
+  modal.innerHTML = `
+    <div class="fh-pm-head">
+      <h3>${mode === 'tablet' ? '&#127968; Shared Wall' : 'Set Your Profile'}</h3>
+      <button type="button" id="fhProfileClose">Close</button>
+    </div>
+
+    <div class="fh-pm-hint">${
+      mode === 'tablet'
+        ? 'Temporarily act as someone on this tablet (resets back to Shared after 90s idle), or open Settings.'
+        : 'Pick your profile below to lock this personal device to you.'
+    }</div>
+
+    <div class="fh-pm-section">
+      <div class="fh-pm-grid">${cards}</div>
+    </div>
+
+    <button type="button" class="fh-pm-action-btn" id="fhWallOpenSettingsBtn">&#9881;&#65039; Open Settings &amp; Alerts</button>
+  `;
+
+  modal.querySelector('#fhProfileClose').addEventListener('click', closeModal);
+
+  modal.querySelectorAll('[data-pick-temp]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setActiveProfile(btn.dataset.pickTemp || null);
+      armTabletIdleReset();
+      closeModal();
+    });
+  });
+
+  modal.querySelector('#fhWallOpenSettingsBtn').addEventListener('click', () => {
+    closeModal();
+    openSettingsModal();
+  });
+
+  openModal();
+}
+
+// 3. First-Time Device Setup Prompt (runs once on a device with no saved mode)
+function renderFirstRunSetupModal() {
+  const modal = document.getElementById('fhProfileModal');
+  if (!modal) return;
+
+  const profileOptions = [
+    '<option value="">-- Choose your profile --</option>',
+    ...state.profiles.map(
+      (p) => `<option value="${p.id}" ${state.activeProfileId === p.id ? 'selected' : ''}>${p.avatar_emoji || '\u{1F642}'} ${p.name}</option>`
+    )
+  ].join('');
+
+  modal.innerHTML = `
+    <div class="fh-pm-head">
+      <h3>Welcome to Family Hub</h3>
+      <button type="button" id="fhSetupSkip">Later</button>
+    </div>
+
+    <div class="fh-pm-hint">How is this device used? You can always change this later in Settings.</div>
+
+    <div class="fh-pm-section">
+      <div class="fh-pm-label">Option 1: Personal Device (Phone / Laptop)</div>
+      <div class="fh-pm-row" style="margin-bottom:8px">
+        <select class="fh-pm-select" id="fhSetupProfileSelect">${profileOptions}</select>
+        <button type="button" class="primary" id="fhSetupPersonalBtn">Lock to Me</button>
+      </div>
+    </div>
+
+    <div class="fh-pm-section" style="margin-bottom:0">
+      <div class="fh-pm-label">Option 2: Shared Wall Tablet</div>
+      <button type="button" class="fh-pm-action-btn" id="fhSetupTabletBtn">&#127968; Use as Shared Wall Tablet</button>
+    </div>
+  `;
+
+  modal.querySelector('#fhSetupSkip').addEventListener('click', closeModal);
+
+  modal.querySelector('#fhSetupPersonalBtn').addEventListener('click', () => {
+    const picked = modal.querySelector('#fhSetupProfileSelect').value;
+    if (!picked) {
+      alert('Please choose your profile first.');
+      return;
+    }
+    saveDeviceMode('personal', picked);
+    closeModal();
+  });
+
+  modal.querySelector('#fhSetupTabletBtn').addEventListener('click', () => {
+    saveDeviceMode('tablet', null);
+    closeModal();
+  });
+
+  openModal();
 }
 
 function ensureUI() {
   injectStyles();
+  const pin = document.getElementById('pinBtn');
+  const host = (pin && pin.parentNode) ? pin.parentNode : (document.querySelector('header') || document.body);
+
   if (!document.getElementById('fhProfileBtn')) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.id = 'fhProfileBtn';
     btn.innerHTML = '<span id="fhProfileDot"></span><span class="fh-pf-txt">Shared</span>';
     btn.addEventListener('click', () => {
-      renderModal();
-      document.getElementById('fhProfileBackdrop').classList.add('open');
+      const mode = getDeviceMode();
+      const active = getActiveProfile();
+      if (mode === 'personal' && active) {
+        openProfileDrawer(active.id);
+      } else {
+        renderSharedWallModal();
+      }
     });
-    const pin = document.getElementById('pinBtn');
     if (pin && pin.parentNode) pin.parentNode.insertBefore(btn, pin);
-    else (document.querySelector('header') || document.body).appendChild(btn);
+    else host.appendChild(btn);
+  }
+
+  if (!document.getElementById('fhFamilyBtn')) {
+    const fBtn = document.createElement('button');
+    fBtn.type = 'button';
+    fBtn.id = 'fhFamilyBtn';
+    fBtn.innerHTML = '<span>&#128106;</span><span>Family</span>';
+    fBtn.addEventListener('click', renderFamilyModal);
+    if (pin && pin.parentNode) pin.parentNode.insertBefore(fBtn, pin);
+    else host.appendChild(fBtn);
   }
 
   if (!document.getElementById('fhProfileBackdrop')) {
@@ -414,6 +480,11 @@ function ensureUI() {
 
   ['pointerdown', 'keydown', 'scroll'].forEach((ev) => {
     window.addEventListener(ev, () => armTabletIdleReset(), { passive: true });
+  });
+
+  window.addEventListener('fh-device-mode-changed', () => {
+    updateButton();
+    armTabletIdleReset();
   });
 }
 
@@ -431,6 +502,9 @@ export async function initProfileSwitcher() {
     const hid = getHouseholdId();
     state.profiles = (await api(`profiles?household_id=eq.${hid}&select=*&order=created_at.asc`)) || [];
     updateButton();
+    if (!hasSavedDeviceMode() && state.profiles.length > 0) {
+      renderFirstRunSetupModal();
+    }
   } catch (err) {
     console.warn('Could not load profiles:', err);
   }
