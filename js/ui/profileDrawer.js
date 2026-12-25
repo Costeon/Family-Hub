@@ -491,7 +491,7 @@ function renderDrawer() {
       if (updated) {
         const idx = state.profiles.findIndex((p) => p.id === profile.id);
         if (idx >= 0) state.profiles[idx] = updated;
-        setActiveProfile(state.activeProfileId);
+        /* keep active device identity unchanged after peeking */
       }
       editingProfile = false;
       renderDrawer();
