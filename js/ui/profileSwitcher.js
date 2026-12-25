@@ -249,7 +249,10 @@ function renderFamilyModal() {
   modal.innerHTML = `
     <div class="fh-pm-head">
       <h3>&#128106; Family Profiles</h3>
-      <button type="button" id="fhProfileClose">Close</button>
+      <div style="display:flex;align-items:center;gap:6px">
+        <button type="button" id="fhFamilySettingsBtn" title="Family Settings">&#9881;&#65039;</button>
+        <button type="button" id="fhProfileClose">Close</button>
+      </div>
     </div>
 
     <div class="fh-pm-hint">Tap anyone below to view their profile &amp; wish lists. Your device stays locked to your own profile.</div>
@@ -276,6 +279,10 @@ function renderFamilyModal() {
   `;
 
   modal.querySelector('#fhProfileClose').addEventListener('click', closeModal);
+  modal.querySelector('#fhFamilySettingsBtn')?.addEventListener('click', () => {
+    closeModal();
+    openSettingsModal('family');
+  });
 
   modal.querySelectorAll('[data-peek-profile]').forEach((btn) => {
     btn.addEventListener('click', () => {

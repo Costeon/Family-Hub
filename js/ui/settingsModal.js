@@ -196,6 +196,8 @@ async function hydrateHouseholdSection(modal) {
   }
 }
 
+let currentScope = 'all';
+
 function renderModal() {
   const modal = document.getElementById('fhSettingsModal');
   if (!modal) return;
@@ -218,12 +220,15 @@ function renderModal() {
     </button>
   `).join('');
 
-  modal.innerHTML = `
-    <div class="fh-st-head">
-      <h3>&#9881;&#65039; Settings</h3>
-      <button type="button" id="fhSettingsClose">Close</button>
-    </div>
+  const showPersonal = currentScope === 'all' || currentScope === 'personal';
+  const showFamily = currentScope === 'all' || currentScope === 'family';
+  const headingText = currentScope === 'personal'
+    ? '&#9881;&#65039; Personal &amp; Device Settings'
+    : currentScope === 'family'
+      ? '&#9881;&#65039; Family Settings'
+      : '&#9881;&#65039; Settings';
 
+  const personalHtml = showPersonal ? `
     <div class="fh-st-section">
       <div class="fh-st-label">This Device Setup</div>
       <div class="fh-st-grid">
@@ -261,11 +266,13 @@ function renderModal() {
       </div>
     </div>
 
-    <div class="fh-st-section">
+    <div class="fh-st-section" ${!showFamily ? 'style="margin-bottom:0"' : ''}>
       <div class="fh-st-label">Theme (This Device Only)</div>
       <div class="fh-st-grid">${themeCards}</div>
     </div>
+  ` : '';
 
+  const familyHtml = showFamily ? `
     <div class="fh-st-section">
       <div class="fh-st-label">Family Admin</div>
       <label class="fh-st-toggle">
@@ -306,9 +313,18 @@ function renderModal() {
         <div id="fhHhMsg" class="fh-st-msg"></div>
       </div>
     </div>
+  ` : '';
+
+  modal.innerHTML = `
+    <div class="fh-st-head">
+      <h3>${headingText}</h3>
+      <button type="button" id="fhSettingsClose">Close</button>
+    </div>
+    ${personalHtml}
+    ${familyHtml}
   `;
 
-  modal.querySelector('#fhSettingsClose').addEventListener('click', () => {
+  modal.querySelector('#fhSettingsClose')?.addEventListener('click', () => {
     document.getElementById('fhSettingsBackdrop').classList.remove('open');
   });
 
@@ -329,7 +345,7 @@ function renderModal() {
     if (typeof window.fhOpenPushAlertsModal === 'function') {
       window.fhOpenPushAlertsModal();
     } else {
-      alert('Push alerts are still loading?please try again in a moment.');
+      alert('Push alerts are still loading \u2014 please try again in a moment.');
     }
   });
 
@@ -340,21 +356,21 @@ function renderModal() {
     });
   });
 
-  modal.querySelector('#fhWishListAlertToggle').addEventListener('change', (e) => {
+  modal.querySelector('#fhWishListAlertToggle')?.addEventListener('change', (e) => {
     setWishListAlertsEnabled(state.activeProfileId || null, e.target.checked);
     if (typeof window.fhSyncPushPrefs === 'function') window.fhSyncPushPrefs({ wishlists: e.target.checked });
   });
 
-  modal.querySelector('#fhNoticeReactAlertToggle').addEventListener('change', (e) => {
+  modal.querySelector('#fhNoticeReactAlertToggle')?.addEventListener('change', (e) => {
     setNoticeReactionAlertsEnabled(state.activeProfileId || null, e.target.checked);
     if (typeof window.fhSyncPushPrefs === 'function') window.fhSyncPushPrefs({ reactions: e.target.checked });
   });
 
-  modal.querySelector('#fhAdminPinToggle').addEventListener('change', (e) => {
+  modal.querySelector('#fhAdminPinToggle')?.addEventListener('change', (e) => {
     setAdminPinRequired(e.target.checked);
   });
 
-  modal.querySelector('#fhPoopFlagToggle').addEventListener('change', async (e) => {
+  modal.querySelector('#fhPoopFlagToggle')?.addEventListener('change', async (e) => {
     const msgEl = modal.querySelector('#fhHhMsg');
     if (msgEl) msgEl.textContent = 'Saving household setting...';
     try {
@@ -365,7 +381,7 @@ function renderModal() {
     }
   });
 
-  modal.querySelector('#fhCopyCodeBtn').addEventListener('click', async () => {
+  modal.querySelector('#fhCopyCodeBtn')?.addEventListener('click', async () => {
     const code = modal.querySelector('#fhHhCode')?.textContent?.trim();
     const msgEl = modal.querySelector('#fhHhMsg');
     if (!code || code === '...') return;
@@ -377,7 +393,7 @@ function renderModal() {
     }
   });
 
-  modal.querySelector('#fhJoinHhBtn').addEventListener('click', async () => {
+  modal.querySelector('#fhJoinHhBtn')?.addEventListener('click', async () => {
     const input = modal.querySelector('#fhJoinCodeInput');
     const msgEl = modal.querySelector('#fhHhMsg');
     const code = input?.value?.trim();
@@ -399,7 +415,7 @@ function renderModal() {
     }
   });
 
-  modal.querySelector('#fhCreateHhBtn').addEventListener('click', async () => {
+  modal.querySelector('#fhCreateHhBtn')?.addEventListener('click', async () => {
     const input = modal.querySelector('#fhNewHhNameInput');
     const msgEl = modal.querySelector('#fhHhMsg');
     const name = input?.value?.trim();
@@ -421,10 +437,11 @@ function renderModal() {
     }
   });
 
-  hydrateHouseholdSection(modal);
+  if (showFamily) hydrateHouseholdSection(modal);
 }
 
-export function openSettingsModal() {
+export function openSettingsModal(scope = 'all') {
+  currentScope = scope || 'all';
   initSettingsModal();
   renderModal();
   const bd = document.getElementById('fhSettingsBackdrop');
