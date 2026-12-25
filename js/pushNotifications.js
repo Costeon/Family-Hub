@@ -1,4 +1,4 @@
-import { api } from './db.js';
+﻿import { api } from './db.js';
 
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -34,7 +34,9 @@ export async function registerHouseholdPush(person, vapidPublicKey) {
   });
   return sub;
 }
+
 const REACT_PREF_KEY = 'fh_push_notice_reactions_v1';
+const WISHLIST_PREF_KEY = 'fh_push_wishlist_alerts_v1';
 const lastReactionPingAt = new Map();
 
 export function getNoticeReactionAlertsEnabled(profileId) {
@@ -67,4 +69,54 @@ export function shouldNotifyNoticeReaction({ authorProfileId, reactorProfileId, 
   if (now - prev < debounceMs) return false;
   lastReactionPingAt.set(key, now);
   return true;
+}
+
+export function getWishListAlertsEnabled(profileId) {
+  try {
+    const raw = JSON.parse(localStorage.getItem(WISHLIST_PREF_KEY) || '{}');
+    const key = profileId ? String(profileId) : 'default';
+    return raw[key] !== false;
+  } catch {
+    return true;
+  }
+}
+
+export function setWishListAlertsEnabled(profileId, enabled) {
+  try {
+    const raw = JSON.parse(localStorage.getItem(WISHLIST_PREF_KEY) || '{}');
+    const key = profileId ? String(profileId) : 'default';
+    raw[key] = Boolean(enabled);
+    localStorage.setItem(WISHLIST_PREF_KEY, JSON.stringify(raw));
+  } catch {}
+}
+
+export function shouldNotifyWishListCreated({ creatorProfileId, viewerProfileId, visibility = 'household' }) {
+  if (visibility === 'private') return false;
+  if (creatorProfileId && viewerProfileId && String(creatorProfileId) === String(viewerProfileId)) return false;
+  if (!getWishListAlertsEnabled(viewerProfileId)) return false;
+  return true;
+}
+
+export function formatWishListCreatedMessage({ creatorName, kind = 'custom', title = '' }) {
+  const who = creatorName || 'Someone';
+  if (kind === 'christmas') return `${who} started a Christmas list`;
+  if (kind === 'birthday') return `${who} started a Birthday list`;
+  return title ? `${who} started a wish list: ${title}` : `${who} started a new wish list`;
+}
+
+export function emitWishListCreatedAlert({ creatorProfileId, creatorName, kind = 'custom', title = '', visibility = 'household' }) {
+  if (visibility === 'private') return;
+  const body = formatWishListCreatedMessage({ creatorName, kind, title });
+  const payload = {
+    type: 'wishlist_created',
+    creatorProfileId: creatorProfileId || null,
+    title: 'Family Hub',
+    body
+  };
+  try {
+    window.dispatchEvent(new CustomEvent('fh:wishlist-created', { detail: payload }));
+    if (typeof window.fhSendHouseholdPush === 'function') {
+      window.fhSendHouseholdPush(payload);
+    }
+  } catch {}
 }

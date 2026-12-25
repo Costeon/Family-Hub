@@ -3,9 +3,21 @@ import { api, createProfile, deleteProfile, getHouseholdId } from '../db.js';
 import { state, setActiveProfile, getActiveProfile, subscribe } from '../state.js';
 import { fhConfirmDelete } from './confirmModal.js';
 import { isAdminPinRequired } from './settingsModal.js';
+import { openProfileDrawer } from './profileDrawer.js';
 
-const EMOJIS = ['🙂', '😎', '👩', '👨', '🧑', '👧', '👦', '🐾', '⭐', '🔥'];
-const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#ef4444'];
+const EMOJIS = [
+  '\u{1F642}', '\u{1F60E}', '\u{1F469}', '\u{1F468}', '\u{1F9D1}',
+  '\u{1F467}', '\u{1F466}', '\u{1F43E}', '\u2B50', '\u{1F525}'
+];
+
+const COLORS = [
+  { hex: '#3b82f6', label: 'Blue' },
+  { hex: '#10b981', label: 'Green' },
+  { hex: '#f59e0b', label: 'Amber' },
+  { hex: '#ec4899', label: 'Pink' },
+  { hex: '#8b5cf6', label: 'Purple' },
+  { hex: '#ef4444', label: 'Red' }
+];
 
 function verifyAdminPin() {
   if (!isAdminPinRequired()) return true;
@@ -98,22 +110,36 @@ function injectStyles() {
       cursor: pointer;
       text-align: left;
     }
-    .fh-pm-card.has-del { padding-right: 34px; }
+    .fh-pm-card.has-del { padding-right: 60px; }
     .fh-pm-card.active {
       border-color: var(--fh-accent, #3b82f6) !important;
       box-shadow: 0 0 0 2px var(--fh-accent-soft, rgba(59,130,246,0.2));
     }
-    .fh-pm-del {
+    .fh-pm-actions {
       position: absolute;
-      right: 6px;
-      padding: 4px 6px !important;
+      right: 4px;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .fh-pm-icon-btn {
+      padding: 4px 5px !important;
       border: none !important;
       background: transparent !important;
       font-size: 0.85rem;
-      opacity: 0.7;
+      opacity: 0.75;
       cursor: pointer;
     }
-    .fh-pm-del:hover { opacity: 1; }
+    .fh-pm-icon-btn:hover { opacity: 1; }
+    .fh-pm-open-mine {
+      width: 100%;
+      margin-bottom: 12px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
     .fh-pm-form {
       display: flex;
       flex-direction: column;
@@ -135,34 +161,47 @@ function updateButton() {
   const txt = btn.querySelector('.fh-pf-txt');
   if (active) {
     dot.style.background = active.color || '#3b82f6';
-    txt.textContent = `${active.avatar_emoji || '🙂'} ${active.name}`;
+    txt.textContent = `${active.avatar_emoji || '\u{1F642}'} ${active.name}`;
   } else {
     dot.style.background = 'var(--fh-accent, #3b82f6)';
     txt.textContent = 'Shared';
   }
 }
 
+function closeModal() {
+  const bd = document.getElementById('fhProfileBackdrop');
+  if (bd) bd.classList.remove('open');
+}
+
 function renderModal() {
   const modal = document.getElementById('fhProfileModal');
   if (!modal) return;
   const activeId = state.activeProfileId;
+  const activeProfile = getActiveProfile();
 
   const profileCards = [
     `<div class="fh-pm-card-wrap">
       <button type="button" class="fh-pm-card ${!activeId ? 'active' : ''}" data-pick-profile="">
-        <span>🏠</span><span>Shared / Wall</span>
+        <span>&#127968;</span><span>Shared / Wall</span>
       </button>
     </div>`,
     ...state.profiles.map((p) => `
       <div class="fh-pm-card-wrap">
         <button type="button" class="fh-pm-card has-del ${activeId === p.id ? 'active' : ''}" data-pick-profile="${p.id}">
-          <span>${p.avatar_emoji || '🙂'}</span>
+          <span>${p.avatar_emoji || '\u{1F642}'}</span>
           <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.name}</span>
         </button>
-        <button type="button" class="fh-pm-del" data-del-profile="${p.id}" data-del-name="${p.name}" title="Delete ${p.name}">🗑️</button>
+        <div class="fh-pm-actions">
+          <button type="button" class="fh-pm-icon-btn" data-open-drawer="${p.id}" title="View ${p.name}'s profile & wish lists">&#127873;</button>
+          <button type="button" class="fh-pm-icon-btn" data-del-profile="${p.id}" data-del-name="${p.name}" title="Delete ${p.name}">&#128465;&#65039;</button>
+        </div>
       </div>
     `)
   ].join('');
+
+  const openMineBtn = activeProfile
+    ? `<button type="button" class="fh-pm-open-mine" id="fhOpenMyDrawerBtn">&#127873; Open ${activeProfile.name}'s Profile &amp; Wish Lists</button>`
+    : '';
 
   modal.innerHTML = `
     <div class="fh-pm-head">
@@ -170,8 +209,10 @@ function renderModal() {
       <button type="button" id="fhProfileClose">Close</button>
     </div>
 
+    ${openMineBtn}
+
     <div class="fh-pm-section">
-      <div class="fh-pm-label">Who is using this device?</div>
+      <div class="fh-pm-label">Who is using this device? (Tap &#127873; for Wish Lists)</div>
       <div class="fh-pm-grid">${profileCards}</div>
     </div>
 
@@ -184,7 +225,7 @@ function renderModal() {
             ${EMOJIS.map((e) => `<option value="${e}">${e}</option>`).join('')}
           </select>
           <select class="fh-pm-select" id="fhNewProfileColor">
-            ${COLORS.map((c) => `<option value="${c}">${c}</option>`).join('')}
+            ${COLORS.map((c) => `<option value="${c.hex}">${c.label}</option>`).join('')}
           </select>
           <button type="submit" class="primary">Add</button>
         </div>
@@ -192,14 +233,27 @@ function renderModal() {
     </div>
   `;
 
-  modal.querySelector('#fhProfileClose').addEventListener('click', () => {
-    document.getElementById('fhProfileBackdrop').classList.remove('open');
+  modal.querySelector('#fhProfileClose').addEventListener('click', closeModal);
+
+  modal.querySelector('#fhOpenMyDrawerBtn')?.addEventListener('click', () => {
+    if (!activeProfile) return;
+    closeModal();
+    openProfileDrawer(activeProfile.id);
   });
 
   modal.querySelectorAll('[data-pick-profile]').forEach((btn) => {
     btn.addEventListener('click', () => {
       setActiveProfile(btn.dataset.pickProfile || null);
       renderModal();
+    });
+  });
+
+  modal.querySelectorAll('[data-open-drawer]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.openDrawer;
+      closeModal();
+      openProfileDrawer(id);
     });
   });
 
@@ -263,7 +317,7 @@ function ensureUI() {
     bd.id = 'fhProfileBackdrop';
     bd.innerHTML = '<div id="fhProfileModal" role="dialog" aria-modal="true"></div>';
     bd.addEventListener('click', (e) => {
-      if (e.target === bd) bd.classList.remove('open');
+      if (e.target === bd) closeModal();
     });
     document.body.appendChild(bd);
   }

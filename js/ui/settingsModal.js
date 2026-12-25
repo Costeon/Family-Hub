@@ -6,6 +6,12 @@ import {
   getHouseholdFlag,
   updateHouseholdSettings
 } from '../features/household.js';
+import {
+  getNoticeReactionAlertsEnabled,
+  setNoticeReactionAlertsEnabled,
+  getWishListAlertsEnabled,
+  setWishListAlertsEnabled
+} from '../pushNotifications.js';
 
 export const PIN_PREF_KEY = 'fh_require_admin_pin_v1';
 
@@ -101,6 +107,11 @@ function injectStyles() {
       border-color: var(--fh-accent, #3b82f6) !important;
       box-shadow: 0 0 0 2px var(--fh-accent-soft, rgba(59,130,246,0.2));
     }
+    .fh-st-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
     .fh-st-toggle {
       display: flex;
       align-items: center;
@@ -161,7 +172,7 @@ async function hydrateHouseholdSection(modal) {
     const hh = await fetchCurrentHousehold();
     if (hh) {
       if (nameEl) nameEl.textContent = hh.name || 'My Family';
-      if (codeEl) codeEl.textContent = hh.invite_code || '—';
+      if (codeEl) codeEl.textContent = hh.invite_code || '\u2014';
       if (poopToggle) poopToggle.checked = getHouseholdFlag(hh, 'allowPoopReaction', true);
     } else if (nameEl) {
       nameEl.textContent = 'Default Household';
@@ -175,6 +186,10 @@ function renderModal() {
   const modal = document.getElementById('fhSettingsModal');
   if (!modal) return;
 
+  const activeId = state.activeProfileId || null;
+  const wishAlertsOn = getWishListAlertsEnabled(activeId);
+  const reactAlertsOn = getNoticeReactionAlertsEnabled(activeId);
+
   const themeCards = THEMES.map((t) => `
     <button type="button" class="fh-st-card ${state.theme === t.id ? 'active' : ''}" data-pick-theme="${t.id}">
       ${t.label}
@@ -183,13 +198,27 @@ function renderModal() {
 
   modal.innerHTML = `
     <div class="fh-st-head">
-      <h3>⚙️ Device Settings</h3>
+      <h3>&#9881;&#65039; Device Settings</h3>
       <button type="button" id="fhSettingsClose">Close</button>
     </div>
 
     <div class="fh-st-section">
       <div class="fh-st-label">Theme (This Device Only)</div>
       <div class="fh-st-grid">${themeCards}</div>
+    </div>
+
+    <div class="fh-st-section">
+      <div class="fh-st-label">Alerts (This Device)</div>
+      <div class="fh-st-stack">
+        <label class="fh-st-toggle">
+          <span>Notify when someone starts a new wish list</span>
+          <input type="checkbox" id="fhWishListAlertToggle" ${wishAlertsOn ? 'checked' : ''} />
+        </label>
+        <label class="fh-st-toggle">
+          <span>Notify on notice reactions</span>
+          <input type="checkbox" id="fhNoticeReactAlertToggle" ${reactAlertsOn ? 'checked' : ''} />
+        </label>
+      </div>
     </div>
 
     <div class="fh-st-section">
@@ -203,7 +232,7 @@ function renderModal() {
     <div class="fh-st-section">
       <div class="fh-st-label">Household Feature Flags (All Devices)</div>
       <label class="fh-st-toggle">
-        <span>Allow 💩 reaction on notices</span>
+        <span>Allow &#128169; reaction on notices</span>
         <input type="checkbox" id="fhPoopFlagToggle" checked />
       </label>
     </div>
@@ -243,6 +272,14 @@ function renderModal() {
       setTheme(btn.dataset.pickTheme);
       renderModal();
     });
+  });
+
+  modal.querySelector('#fhWishListAlertToggle').addEventListener('change', (e) => {
+    setWishListAlertsEnabled(state.activeProfileId || null, e.target.checked);
+  });
+
+  modal.querySelector('#fhNoticeReactAlertToggle').addEventListener('change', (e) => {
+    setNoticeReactionAlertsEnabled(state.activeProfileId || null, e.target.checked);
   });
 
   modal.querySelector('#fhAdminPinToggle').addEventListener('change', (e) => {
@@ -326,7 +363,7 @@ export function initSettingsModal() {
     btn.type = 'button';
     btn.id = 'fhSettingsBtn';
     btn.title = 'Device Settings & Theme';
-    btn.textContent = '⚙️';
+    btn.textContent = '\u2699\uFE0F';
     btn.addEventListener('click', () => {
       renderModal();
       document.getElementById('fhSettingsBackdrop').classList.add('open');
