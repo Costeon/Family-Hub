@@ -276,10 +276,12 @@ function renderModal() {
 
   modal.querySelector('#fhWishListAlertToggle').addEventListener('change', (e) => {
     setWishListAlertsEnabled(state.activeProfileId || null, e.target.checked);
+    if (typeof window.fhSyncPushPrefs === 'function') window.fhSyncPushPrefs({ wishlists: e.target.checked });
   });
 
   modal.querySelector('#fhNoticeReactAlertToggle').addEventListener('change', (e) => {
     setNoticeReactionAlertsEnabled(state.activeProfileId || null, e.target.checked);
+    if (typeof window.fhSyncPushPrefs === 'function') window.fhSyncPushPrefs({ reactions: e.target.checked });
   });
 
   modal.querySelector('#fhAdminPinToggle').addEventListener('change', (e) => {
