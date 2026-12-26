@@ -130,6 +130,25 @@ function fromDbListId(dbId) {
   return dbId === hid || dbId === 'main' ? 'main' : dbId;
 }
 
+let notesRealtimeChannel = null;
+
+function getActiveInitials() {
+  const pid = state.activeProfileId;
+  const profiles = Array.isArray(state.profiles) ? state.profiles : [];
+  const p = profiles.find((x) => String(x.id) === String(pid));
+  const raw = (p && (p.initials || p.name)) || '';
+  const parts = String(raw).trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function canDeleteTodoList(list) {
+  if (!list) return false;
+  if (!list.created_by_profile_id) return true;
+  return String(list.created_by_profile_id) === String(state.activeProfileId || '');
+}
+
 async function fetchLists() {
   try {
     const hid = getHouseholdId();
@@ -630,7 +649,7 @@ function renderItems(items, meta, isTodo) {
             <div class="fh-binder-main">
               <input type="checkbox" class="fh-binder-check" data-sel-chk="${idStr}" ${isSel ? 'checked' : ''} />
               <div>
-                <div class="fh-binder-text ${isDone ? 'done' : ''}">${esc(n.text)}</div>
+                <div class="fh-binder-text ${isDone ? 'done' : ''}">${esc(n.text)}${isTodo && isDone ? ` <span class="fh-done-initials" style="font-size:0.72rem;font-weight:700;opacity:0.75;margin-left:4px">(${esc((meta[n.id] && meta[n.id].initials) || n.completed_by_initials || 'DONE')})</span>` : ''}</div>
                 ${stamp ? `<span class="fh-binder-meta">Posted ${stamp}</span>` : ''}
               </div>
             </div>
@@ -1149,7 +1168,22 @@ function render() {
     chk.addEventListener('change', () => {
       const id = chk.dataset.toggle;
       const cur = loadMeta();
-      cur[id] = { ...(cur[id] || { mode: 'todo' }), done: chk.checked };
+      const initials = chk.checked ? getActiveInitials() : null;
+      cur[id] = { ...(cur[id] || { mode: 'todo' }), done: chk.checked, initials };
+      const targetNote = notes.find((x) => String(x.id) === String(id));
+      if (targetNote) {
+        targetNote.done = chk.checked;
+        targetNote.completed_by_initials = initials;
+        targetNote.completed_by_profile_id = chk.checked ? (state.activeProfileId || null) : null;
+      }
+      api(`notes?id=eq.${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          done: chk.checked,
+          completed_by_initials: initials,
+          completed_by_profile_id: chk.checked ? (state.activeProfileId || null) : null,
+        }),
+      }).catch((err) => console.warn('Could not persist todo check:', err));
       saveMeta(cur);
       render();
     });
@@ -1193,6 +1227,21 @@ async function fetchNotes() {
   } catch (err) {
     console.warn('Could not load notes:', err);
   }
+}
+
+function subscribeNotesRealtime() {
+  const client = window.supabaseClient || window.fhSupabase || null;
+  if (!client || typeof client.channel !== 'function' || notesRealtimeChannel) return;
+  const hid = getHouseholdId();
+  notesRealtimeChannel = client
+    .channel(`fh-notes-${hid}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'notes', filter: `household_id=eq.${hid}` }, () => {
+      void fetchNotes();
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'todo_lists', filter: `household_id=eq.${hid}` }, () => {
+      void fetchLists();
+    })
+    .subscribe();
 }
 
 export function initNotesModule() {
