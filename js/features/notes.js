@@ -156,7 +156,7 @@ async function fetchLists() {
     const rows = (await api(`todo_lists?household_id=eq.${hid}&select=*&order=sort_order.asc,created_at.asc`)) || [];
 
     if (rows.length > 0) {
-      lists = rows.map((r) => ({ id: fromDbListId(r.id), title: r.title }));
+      lists = rows.map((r) => ({ id: fromDbListId(r.id), title: r.title, created_by_profile_id: r.created_by_profile_id || null }));
       if (!lists.some((l) => l.id === 'main')) {
         lists.unshift({ id: 'main', title: 'To-Do' });
       }
