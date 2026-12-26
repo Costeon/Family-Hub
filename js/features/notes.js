@@ -801,7 +801,7 @@ function render() {
           <div class="fh-card-title-actions">
             ${visibleItems.length > 1 ? `<button type="button" class="fh-pill-btn" id="fhSortToggleBtn" title="Flip list order">${sortLabel}</button>` : ''}
             ${visibleItems.length > 0 ? `<button type="button" class="fh-pill-btn ${selectMode ? 'active' : ''}" id="fhToggleSelectBtn">${selectMode ? 'Done' : 'Select'}</button>` : ''}
-            ${currentList.id !== 'main' ? `<button type="button" class="fh-icon-btn" id="fhDeleteListBtn" title="Delete this To-Do card">&#128465;&#65039;</button>` : ''}
+            ${currentList.id !== 'main' && canDeleteTodoList(currentList) ? `<button type="button" class="fh-icon-btn" id="fhDeleteListBtn" title="Delete this To-Do card">&#128465;&#65039;</button>` : ''}
           </div>
         </div>
       `;
@@ -1121,6 +1121,7 @@ function render() {
   const delListBtn = root.querySelector('#fhDeleteListBtn');
   if (delListBtn) {
     delListBtn.addEventListener('click', async () => {
+      if (!canDeleteTodoList(currentList)) return;
       const ok = await fhConfirmDelete(`Delete the "${currentList.title}" card and all items on it?`, 'Delete?');
       if (!ok) return;
       const targetId = currentList.id;
