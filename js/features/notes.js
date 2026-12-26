@@ -1,7 +1,7 @@
-import { api, getHouseholdId } from '../db.js';
+﻿import { api, getHouseholdId } from '../db.js';
 import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
 import { fhConfirmDelete } from '../ui/confirmModal.js';
-import { getActiveProfile } from '../state.js';
+import { state, getActiveProfile } from '../state.js';
 
 const NOTE_META_KEY = 'fh_note_meta_v2';
 const LISTS_KEY = 'fh_todo_lists_v1';
