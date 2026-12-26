@@ -1,7 +1,7 @@
 ﻿import { api, getHouseholdId } from '../db.js';
 import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
 import { fhConfirmDelete } from '../ui/confirmModal.js';
-import { state, getActiveProfile } from '../state.js';
+import { state, getActiveProfile, subscribe } from '../state.js';
 
 const NOTE_META_KEY = 'fh_note_meta_v2';
 const LISTS_KEY = 'fh_todo_lists_v1';
@@ -1331,6 +1331,13 @@ export function initNotesModule() {
   fetchLists();
   fetchNotes();
   subscribeNotesRealtime();
+  let lastProfileId = state.activeProfileId;
+  subscribe(() => {
+    if (state.activeProfileId !== lastProfileId) {
+      lastProfileId = state.activeProfileId;
+      render();
+    }
+  });
 }
 
 
