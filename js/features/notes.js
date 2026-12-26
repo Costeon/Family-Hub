@@ -640,7 +640,7 @@ function renderItems(items, meta, isTodo) {
   return items
     .map((n) => {
       const idStr = String(n.id);
-      const isDone = !!(meta[n.id] && meta[n.id].done);
+      const isDone = typeof n.done === 'boolean' ? n.done : !!(meta[n.id] && meta[n.id].done);
       const isSel = selectedIds.has(idStr);
       const stamp = formatStamp(n.created_at);
 
@@ -679,7 +679,7 @@ function renderItems(items, meta, isTodo) {
           <div class="fh-binder-main">
             ${isTodo ? `<input type="checkbox" class="fh-binder-check" data-toggle="${idStr}" ${isDone ? 'checked' : ''} />` : ''}
             <div>
-              <div class="fh-binder-text ${isDone ? 'done' : ''}">${esc(n.text)}</div>
+              <div class="fh-binder-text ${isDone ? 'done' : ''}">${esc(n.text)}${isTodo && isDone ? ` <span class="fh-done-initials" style="font-size:0.72rem;font-weight:700;opacity:0.75;margin-left:4px">(${esc((meta[n.id] && meta[n.id].initials) || n.completed_by_initials || 'DONE')})</span>` : ''}</div>
               ${stamp ? `<span class="fh-binder-meta">Posted ${stamp}</span>` : ''}
             </div>
           </div>
@@ -1224,6 +1224,19 @@ async function fetchNotes() {
   try {
     const hid = getHouseholdId();
     notes = (await api(`notes?household_id=eq.${hid}&select=*&order=created_at.desc`)) || [];
+    const metaCur = loadMeta();
+    let metaDirty = false;
+    for (const row of notes) {
+      if (row && typeof row.done === 'boolean') {
+        const prev = metaCur[row.id] || {};
+        const nextInit = row.completed_by_initials || null;
+        if (prev.done !== row.done || prev.initials !== nextInit) {
+          metaCur[row.id] = { ...prev, done: row.done, initials: nextInit };
+          metaDirty = true;
+        }
+      }
+    }
+    if (metaDirty) saveMeta(metaCur);
     render();
   } catch (err) {
     console.warn('Could not load notes:', err);
@@ -1316,6 +1329,7 @@ export function initNotesModule() {
   render();
   fetchLists();
   fetchNotes();
+  subscribeNotesRealtime();
 }
 
 
