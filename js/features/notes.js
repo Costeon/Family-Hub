@@ -1,4 +1,5 @@
 import { api, getHouseholdId } from '../db.js';
+import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
 import { fhConfirmDelete } from '../ui/confirmModal.js';
 import { getActiveProfile } from '../state.js';
 
@@ -1229,21 +1230,77 @@ async function fetchNotes() {
   }
 }
 
-function subscribeNotesRealtime() {
-  const client = window.supabaseClient || window.fhSupabase || null;
-  if (!client || typeof client.channel !== 'function' || notesRealtimeChannel) return;
-  const hid = getHouseholdId();
-  notesRealtimeChannel = client
-    .channel(`fh-notes-${hid}`)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'notes', filter: `household_id=eq.${hid}` }, () => {
-      void fetchNotes();
-    })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'todo_lists', filter: `household_id=eq.${hid}` }, () => {
-      void fetchLists();
-    })
-    .subscribe();
-}
+let notesRealtimeSocket = null;
+let notesRealtimeHeartbeat = null;
+let notesRealtimeReconnectTimer = null;
 
+function subscribeNotesRealtime() {
+  if (notesRealtimeSocket && (notesRealtimeSocket.readyState === WebSocket.OPEN || notesRealtimeSocket.readyState === WebSocket.CONNECTING)) {
+    return;
+  }
+  const hid = getHouseholdId();
+  const wsUrl = SUPABASE_URL.replace(/^https:\/\//i, 'wss://') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(SUPABASE_KEY) + '&vsn=1.0.0';
+  let refCounter = 1;
+  const nextRef = () => String(refCounter++);
+
+  try {
+    const ws = new WebSocket(wsUrl);
+    notesRealtimeSocket = ws;
+
+    ws.addEventListener('open', () => {
+      const joinTopic = (topic, table) => {
+        ws.send(JSON.stringify({
+          topic,
+          event: 'phx_join',
+          payload: {
+            config: {
+              broadcast: { self: false },
+              presence: { key: '' },
+              postgres_changes: [
+                { event: '*', schema: 'public', table, filter: `household_id=eq.${hid}` }
+              ]
+            }
+          },
+          ref: nextRef()
+        }));
+      };
+      joinTopic(`realtime:public:notes:${hid}`, 'notes');
+      joinTopic(`realtime:public:todo_lists:${hid}`, 'todo_lists');
+
+      clearInterval(notesRealtimeHeartbeat);
+      notesRealtimeHeartbeat = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: nextRef() }));
+        }
+      }, 25000);
+    });
+
+    ws.addEventListener('message', (evt) => {
+      try {
+        const msg = JSON.parse(evt.data);
+        if (msg.event !== 'postgres_changes') return;
+        const table = msg.payload && msg.payload.data && msg.payload.data.table;
+        if (table === 'todo_lists') {
+          void fetchLists();
+        } else {
+          void fetchNotes();
+        }
+      } catch {}
+    });
+
+    const scheduleReconnect = () => {
+      clearInterval(notesRealtimeHeartbeat);
+      notesRealtimeSocket = null;
+      clearTimeout(notesRealtimeReconnectTimer);
+      notesRealtimeReconnectTimer = setTimeout(() => subscribeNotesRealtime(), 4000);
+    };
+
+    ws.addEventListener('close', scheduleReconnect);
+    ws.addEventListener('error', scheduleReconnect);
+  } catch (err) {
+    console.warn('Realtime WebSocket failed:', err);
+  }
+}
 export function initNotesModule() {
   window.renderNotes = () => {};
   const section = document.querySelector('section[data-tab="notes"]');
