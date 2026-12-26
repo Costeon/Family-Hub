@@ -1175,14 +1175,14 @@ function render() {
       if (targetNote) {
         targetNote.done = chk.checked;
         targetNote.completed_by_initials = initials;
-        targetNote.completed_by_profile_id = chk.checked ? (state.activeProfileId || null) : null;
+        targetNote.completed_by_profile_id = (chk.checked && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(state.activeProfileId || "")) ? state.activeProfileId : null);
       }
       api(`notes?id=eq.${encodeURIComponent(id)}`, {
         method: 'PATCH',
         body: JSON.stringify({
           done: chk.checked,
           completed_by_initials: initials,
-          completed_by_profile_id: chk.checked ? (state.activeProfileId || null) : null,
+          completed_by_profile_id: (chk.checked && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(state.activeProfileId || "")) ? state.activeProfileId : null),
         }),
       }).catch((err) => console.warn('Could not persist todo check:', err));
       saveMeta(cur);
